@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+/* 深色模式：class 策略（Settings 可切换 light/dark/system） */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* 设计 token（shadcn-vue 风格；oklch 便于暗色过渡） */
+:root {
+  /* 三层表面：页面底色（略灰）< 卡片（纯白）< 抬升/强调（muted 更暗）。底色不能和卡片同为白，否则整页是一张白纸。 */
+  --bg: oklch(0.975 0.006 260);
+  --fg: oklch(0.18 0.02 260);
+  --card: oklch(1 0 0);
+  --card-fg: var(--fg);
+  --muted: oklch(0.955 0.008 260);
+  --muted-fg: oklch(0.5 0.02 260);
+  --border: oklch(0.9 0.01 260);
+  /* 0.55：保证 primary 文字在页面底色/卡片/muted 上都 ≥4.5:1，且白字压 primary 按钮也达标（0.58 时分别是 4.24 / 4.43）。 */
+  --primary: oklch(0.55 0.19 280);
+  --primary-fg: oklch(0.99 0 0);
+  --accent: oklch(0.95 0.03 280);
+  --accent-fg: oklch(0.3 0.08 280);
+  --destructive: oklch(0.58 0.2 25);
+  --destructive-fg: oklch(0.99 0 0);
+  /* 语义色分两档：--warning/--success 作填充与边框；*-fg 作文字（浅色下 ≥4.5:1）。 */
+  --warning: oklch(0.75 0.15 75);
+  --warning-fg: oklch(0.5 0.14 65);
+  --success: oklch(0.62 0.15 150);
+  --success-fg: oklch(0.45 0.13 150);
+  --radius: 0.75rem;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.06);
+}
+
+.dark {
+  /* 深色同样三层：底色最暗，卡片抬一档，muted 再抬一档（原先三层各差 0.05，层次偏平；现在拉开到 0.06）。 */
+  --bg: oklch(0.13 0.02 265);
+  --fg: oklch(0.96 0.005 260);
+  --card: oklch(0.19 0.02 265);
+  --card-fg: var(--fg);
+  --muted: oklch(0.25 0.02 265);
+  --muted-fg: oklch(0.72 0.02 260);
+  --border: oklch(0.3 0.02 265);
+  --primary: oklch(0.72 0.16 285);
+  --primary-fg: oklch(0.16 0.02 265);
+  --accent: oklch(0.3 0.05 285);
+  --accent-fg: oklch(0.95 0.01 285);
+  --destructive: oklch(0.65 0.19 25);
+  --destructive-fg: oklch(0.12 0.01 25);
+  --warning: oklch(0.8 0.14 80);
+  --warning-fg: oklch(0.86 0.12 82);
+  --success: oklch(0.7 0.14 150);
+  --success-fg: oklch(0.8 0.12 150);
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-fg);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-fg);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-fg);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-fg);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-fg);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-fg);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 0.25rem);
+  --radius-sm: calc(var(--radius) - 0.5rem);
+  --shadow-soft: var(--shadow-soft);
+  /* 字号下限：11px。原先散落的 10px / 11px 任意值（154 处）全部收敛到这个 token，不再出现 10px。 */
+  --text-2xs: 0.6875rem;
+}
+
+html { color-scheme: light; background: var(--bg); color: var(--fg); -webkit-text-size-adjust: 100%; }
+html.dark { color-scheme: dark; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+}
+.safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem); }

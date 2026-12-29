@@ -1,0 +1,27 @@
+{
+  "game": [
+    {
+      "id": "50925",
+      "tag": 5,
+      "startTimeMs": 1795575600000,
+      "endTimeMs": 1796241599000,
+      "tabTitle": { "zh-Hans": "[回音盈域] 养成材料限时双倍活动" }
+    },
+    {
+      "id": "50919",
+      "tag": 3,
+      "startTimeMs": 1794970800000,
+      "endTimeMs": 1796241599000,
+      "tabTitle": { "zh-Hans": "[拉海洛方块・逆转]休闲活动" }
+    },
+    {
+      "id": "50916",
+      "tag": 3,
+      "tabTitle": { "zh-Hans": "无时间活动，保留原文" },
+      "content": "<div>活动时间待公布</div>"
+    }
+  ],
+  "recommend": [
+    { "id": "50918", "tag": 3, "startTimeMs": 1794427200000, "endTimeMs": 1797883199000, "content": "<div>第二索拉学院</div>" }
+  ]
+}

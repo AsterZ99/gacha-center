@@ -1,0 +1,44 @@
+# ── 依赖与构建产物 ──────────────────────────────────────────────
+node_modules/
+.npm-cache/
+.pnpm-store/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# ── 环境与凭据（绝不入库）───────────────────────────────────────
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+cookies.txt
+credentials*
+
+# ── 数据库与备份 ────────────────────────────────────────────────
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+backups/
+**/plugin-assets/
+poc/**/out/
+
+# ── 研究用临时文件（大文件/下载物不入库）─────────────────────────
+_research/
+
+# ── 运行时 ──────────────────────────────────────────────────────
+logs/
+tmp/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+poc/db/schema.gen.mjs
+_local/
+settings-grouped.png

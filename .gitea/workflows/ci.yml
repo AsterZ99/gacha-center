@@ -1,0 +1,125 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']   # 功能分支也跑：否则 PR 之前无法知道 CI 红不红（本仓库单人开发，成本可接受）
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm 必须在 setup-node 之前就位：setup-node 的 cache: pnpm 需要先找到 pnpm 可执行文件
+      # （首次推送时 CI 红灯的根因就是顺序反了）
+      - name: Setup pnpm（版本由 package.json 的 packageManager 固定）
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node 26
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          # 不复用 pnpm store：runner 的旧缓存曾出现 SQLite 损坏。
+          # 安装步骤使用任务独占的临时 store，避免清理命令展开空变量误删。
+
+      - name: 记录实际 Node/pnpm 版本（ADR-001 要求可追溯）
+        run: |
+          node --version
+          pnpm --version
+
+      - name: Install（有 lockfile 则冻结安装；任务独占 store）
+        run: |
+          STORE_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pnpm-store.XXXXXX")"
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile --store-dir "$STORE_DIR"
+          else
+            pnpm install --no-frozen-lockfile --store-dir "$STORE_DIR"
+          fi
+
+      - name: Gate — 单测
+        run: pnpm test
+
+      - name: Gate — lint（oxlint；0 warning / 0 error）
+        run: pnpm lint
+
+      - name: Gate — 类型检查（TD-1 已关闭：tsc --noEmit 为硬门禁）
+        run: pnpm typecheck
+
+      - name: Gate — OpenAPI 契约比对（从 zod 生成，与仓库内 openapi.json 不一致即失败）
+        run: |
+          pnpm --filter @gacha-center/server openapi
+          git diff --exit-code -- apps/server/openapi.json
+
+      - name: Gate — 前端 API 类型与 OpenAPI 同步
+        run: |
+          pnpm --filter @gacha-center/web gen:api
+          git diff --exit-code -- apps/web/src/api/schema.ts
+
+      - name: Gate — 构建（含 apps/web Vite 生产构建）
+        run: pnpm -r --if-present build
+
+      - name: Gate — MCP server 协议测试（M5）
+        run: node --test integrations/mcp/test/server.test.mjs
+
+      - name: Gate — 部署配置校验与镜像构建（M4）
+        run: |
+          bash -n deploy/backup.sh deploy/restore.sh deploy/smoke.sh integrations/hermes/scripts/source-alert.sh
+          cp deploy/.env.example deploy/.env
+          cp deploy/.env.api.example deploy/.env.api
+          cp deploy/.env.migrate.example deploy/.env.migrate
+          docker compose -f deploy/compose.yaml --profile tools config > /tmp/gc-compose.yml
+          # 角色隔离：api 不含迁移凭据；migrate 含迁移凭据且 expected 由自身 env 提供
+          if sed -n '/^  api:/,/^  migrate:/p' /tmp/gc-compose.yml | grep -q 'GC_DEV_DB_MIGRATE'; then
+            echo "api 渲染结果泄露迁移凭据"; exit 1;
+          fi
+          if sed -n '/^  migrate:/,/^  web:/p' /tmp/gc-compose.yml | grep -q 'GC_DEV_DB_APP_'; then
+            echo "migrate 渲染结果泄露应用凭据"; exit 1;
+          fi
+          docker build -f deploy/api.Dockerfile -t gacha-center/api:ci .
+          docker build -f deploy/web.Dockerfile -t gacha-center/web:ci .
+
+      - name: Gate — 单镜像构建与 SQLite 就绪检查（D1 / D4）
+        run: |
+          docker build -f deploy/app.Dockerfile -t gacha-center/app:ci .
+          docker run -d --name gc-single-ci -e DATA_DIR=/data -e ENABLE_SYNC_SCHEDULER=0 -e TZ=Asia/Shanghai -p 18080:8787 gacha-center/app:ci
+          # -v：镜像声明了 VOLUME /data，docker run 会建匿名卷；必须连卷一起删，避免持久化 runner 累积
+          cleanup() { docker rm -fv gc-single-ci >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18080/health/ready > /tmp/gc-single-ready.json; then ok=1; break; fi
+            sleep 1
+          done
+          if [ "$ok" != "1" ]; then echo "单镜像 SQLite 未就绪"; docker logs gc-single-ci; exit 1; fi
+          cat /tmp/gc-single-ready.json
+          curl -fsS http://127.0.0.1:18080/health
+          docker exec gc-single-ci test -f /data/gacha.sqlite
+          docker logs gc-single-ci 2>&1 | grep -q '后端=sqlite'
+          curl -fsS http://127.0.0.1:18080/api/v1/setup/status | grep -q '"needsSetup":true'
+          curl -fsS -o /dev/null http://127.0.0.1:18080/
+          # P8：SDK 作为 workspace 依赖必须在镜像内可解析（否则核心加载插件注册表就会 ERR_MODULE_NOT_FOUND）
+          docker exec -w /app/packages/plugin-registry gc-single-ci node --input-type=module -e "import('@gacha-center/plugin-sdk').then((m) => { if (m.PLUGIN_CONTRACT_VERSION !== 1) process.exit(1); console.log('sdk', m.PLUGIN_CONTRACT_VERSION); })"
+          # P9：容器内运维手动同步入口（package export 解析 + 插件包依赖）
+          docker exec gc-single-ci node apps/server/scripts/sync-once.ts --check
+          # 许可证文件随镜像分发
+          docker exec gc-single-ci test -f /app/LICENSE
+          docker exec gc-single-ci test -f /app/THIRD-PARTY-NOTICES.md
+          echo "单镜像 SQLite 就绪检查通过"
+
+      - name: Gate — API 镜像启动验收（P8 SDK 模块加载）
+        run: |
+          docker run -d --name gc-api-ci -e DATA_DIR=/app/_local -e ENABLE_SYNC_SCHEDULER=0 -e TZ=Asia/Shanghai -p 18081:8787 gacha-center/api:ci
+          cleanup() { docker rm -fv gc-api-ci >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18081/health/ready > /tmp/gc-api-ready.json; then ok=1; break; fi
+            sleep 1
+          done
+          if [ "$ok" != "1" ]; then echo "API 镜像未就绪"; docker logs gc-api-ci; exit 1; fi
+          cat /tmp/gc-api-ready.json
+          docker exec -w /app/packages/plugin-registry gc-api-ci node --input-type=module -e "import('@gacha-center/plugin-sdk').then((m) => { if (m.PLUGIN_CONTRACT_VERSION !== 1) process.exit(1); console.log('sdk', m.PLUGIN_CONTRACT_VERSION); })"
+          docker exec gc-api-ci node apps/server/scripts/sync-once.ts --check
+          docker exec gc-api-ci test -f /app/LICENSE
+          echo "API 镜像启动与 SDK 解析通过"

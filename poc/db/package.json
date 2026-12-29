@@ -1,0 +1,1 @@
+{"name":"gc-db-poc","private":true,"type":"module","dependencies":{"drizzle-kit":"^0.31.11","drizzle-orm":"^0.45.4","mysql2":"^3.24.6","node-sql-parser":"^5.4.0","typescript":"^7.0.2"}}

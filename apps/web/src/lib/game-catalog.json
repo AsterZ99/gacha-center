@@ -1,0 +1,1261 @@
+{
+  "games": [
+    {
+      "id": "genshin",
+      "name": "原神",
+      "sort": 500,
+      "servers": [
+        {
+          "id": "genshin",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki 往期祈愿",
+              "url": "https://wiki.biligame.com/ys/api.php?action=parse&page=%E5%BE%80%E6%9C%9F%E7%A5%88%E6%84%BF&prop=text&format=json&formatversion=2"
+            },
+            {
+              "side": "event",
+              "label": "Bwiki 活动一览",
+              "url": "https://wiki.biligame.com/ys/api.php?action=ask&query=%5B%5B%E5%88%86%E7%B1%BB%3A%E6%B4%BB%E5%8A%A8%5D%5D&format=json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hsr",
+      "name": "崩坏：星穹铁道",
+      "sort": 501,
+      "servers": [
+        {
+          "id": "hsr",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官方公告",
+              "url": "https://api-takumi-static.mihoyo.com/content_v2_user/app/1963de8dc19e461c/getContentList?iPage=1&iPageSize=200&sLangKey=zh-cn&isPreview=0&iChanId=257"
+            },
+            {
+              "side": "event",
+              "label": "Bwiki 活动一览",
+              "url": "https://wiki.biligame.com/sr/api.php?action=parse&page=%E6%B4%BB%E5%8A%A8%E4%B8%80%E8%A7%88&prop=text&format=json&formatversion=2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zzz",
+      "name": "绝区零",
+      "sort": 502,
+      "servers": [
+        {
+          "id": "zzz",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官方公告",
+              "url": "https://api-takumi-static.mihoyo.com/content_v2_user/app/706fd13a87294881/getContentList?iChanId=279&iPageSize=50&iPage=1&sLangKey=zh-cn"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bh3",
+      "name": "崩坏3",
+      "sort": 503,
+      "servers": [
+        {
+          "id": "bh3",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告",
+              "url": "https://act-api-takumi-static.mihoyo.com/content_v2_user/app/b9d5f96cd69047eb/getContentList?iChanId=697&iPageSize=30&iPage=1&sLangKey=zh-cn"
+            },
+            {
+              "side": "event",
+              "label": "官网公告",
+              "url": "https://act-api-takumi-static.mihoyo.com/content_v2_user/app/b9d5f96cd69047eb/getContentList?iChanId=696&iPageSize=30&iPage=1&sLangKey=zh-cn"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bh2",
+      "name": "崩坏学园2",
+      "sort": 504,
+      "servers": [
+        {
+          "id": "bh2",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告",
+              "url": "https://www.benghuai.com/news/getNotice"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wd",
+      "name": "未定事件簿",
+      "sort": 505,
+      "servers": [
+        {
+          "id": "wd",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "米游社公告",
+              "url": "https://bbs-api.miyoushe.com/post/wapi/getForumPostList?forum_id=33&is_good=false&is_hot=false&page_size=20&sort_type=2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wuwa",
+      "name": "鸣潮",
+      "sort": 506,
+      "servers": [
+        {
+          "id": "wuwa",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官方公告",
+              "url": "https://aki-gm-resources-back.aki-game.com/gamenotice/G152/76402e5b20be2c39f095a152090afddc/entrypoint.json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zspms",
+      "name": "战双帕弥什",
+      "sort": 507,
+      "servers": [
+        {
+          "id": "zspms",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki 活动旗帜",
+              "url": "https://wiki.biligame.com/zspms/api.php?action=parse&page=Test4%2F%E6%B4%BB%E5%8A%A8%E6%97%97%E5%B8%9C&prop=wikitext&format=json&formatversion=2"
+            },
+            {
+              "side": "event",
+              "label": "官方公告",
+              "url": "https://media-cdn-zspms.kurogame.com/pnswebsite/website2.0/json/G144/ArticleMenu.json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uma",
+      "name": "赛马娘",
+      "sort": 508,
+      "servers": [
+        {
+          "id": "uma-jp",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官方公告（日文）",
+              "url": "https://umamusume.jp/api/ajax/pr_info_index?format=json&page=1"
+            }
+          ]
+        },
+        {
+          "id": "uma-global",
+          "code": "global",
+          "label": "国际服",
+          "timezone": "UTC",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "GameTora",
+              "url": "https://gametora.com/data/manifests/umamusume.json"
+            }
+          ]
+        },
+        {
+          "id": "uma-tw",
+          "code": "tw",
+          "label": "繁中服",
+          "timezone": "Asia/Taipei",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Komoe 官方公告",
+              "url": "https://l11-web-api.komoejoy.com/game/website/content/107075/2/list?pageNum=1&pageSize=20&region=3"
+            }
+          ]
+        },
+        {
+          "id": "uma-kr",
+          "code": "kr",
+          "label": "韩服",
+          "timezone": "Asia/Seoul",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Daum 月度日程",
+              "url": "https://m.cafe.daum.net/umamusume-kor/Z4os/799"
+            }
+          ]
+        },
+        {
+          "id": "uma-cn",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官方公告",
+              "url": "https://api.biligame.com/news/list?gameExtensionId=1006&positionId=2&typeId=1&pageNum=1&pageSize=50"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pcr",
+      "name": "公主连结Re:Dive",
+      "sort": 509,
+      "servers": [
+        {
+          "id": "pcr-jp",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告（日文）",
+              "url": "https://bekr66d8pd-833ej8ymdl32y5zpbknx.microcms.io/api/v1/news?filters=title%5Bcontains%5D%E3%82%AC%E3%83%81%E3%83%A3%5Bor%5Dcategories%5Bcontains%5D%E3%82%A4%E3%83%99%E3%83%B3%E3%83%88&limit=20&fields=id,title,categories,display_date&orders=-display_date"
+            }
+          ]
+        },
+        {
+          "id": "pcr-tw",
+          "code": "tw",
+          "label": "繁中服",
+          "timezone": "Asia/Taipei",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告",
+              "url": "https://www.princessconnect.so-net.tw/news?page=1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gbf",
+      "name": "碧蓝幻想",
+      "sort": 510,
+      "servers": [
+        {
+          "id": "gbf",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "event",
+              "label": "wiki 活动一览（gbf-wiki）",
+              "url": "https://gbf-wiki.com/?%E3%82%A4%E3%83%99%E3%83%B3%E3%83%88%2F%E9%96%8B%E5%82%AC%E4%BA%88%E5%AE%9A%E3%83%BB%E9%96%8B%E5%82%AC%E4%B8%AD"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bandori",
+      "name": "BanG Dream！少女乐团派对",
+      "sort": 511,
+      "servers": [
+        {
+          "id": "bandori",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官方公告",
+              "url": "https://api.biligame.com/news/list?gameExtensionId=138&positionId=2&typeId=1&pageNum=1&pageSize=20"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ournotes",
+      "name": "BanG Dream！OurNotes",
+      "sort": 512,
+      "servers": [
+        {
+          "id": "ournotes",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "SPICA",
+              "url": "https://spica.wiki/ournotes/gachas"
+            },
+            {
+              "side": "event",
+              "label": "官方公告（日文）",
+              "url": "https://bang-dream-on.bushimo.jp/wp-json/wp/v2/posts?per_page=20&page=1"
+            }
+          ]
+        },
+        {
+          "id": "ournotes-global",
+          "code": "global",
+          "label": "国际服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "SPICA",
+              "url": "https://spica.wiki/ournotes/en/gachas"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yslz",
+      "name": "以闪亮之名",
+      "sort": 513,
+      "servers": [
+        {
+          "id": "yslz",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki 限时追光",
+              "url": "https://wiki.biligame.com/yslzgame/api.php?action=query&generator=categorymembers&gcmtitle=Category%3A%E9%99%90%E6%97%B6%E8%BF%BD%E5%85%89&gcmnamespace=0&gcmlimit=500&prop=revisions&rvslots=main&rvprop=content&format=json&formatversion=2"
+            },
+            {
+              "side": "event",
+              "label": "Bwiki 活动一览",
+              "url": "https://wiki.biligame.com/yslzgame/api.php?action=ask&format=json&query=%5B%5B%E5%88%86%E7%B1%BB%3A%E6%B4%BB%E5%8A%A8%5D%5D%7C%3F%E5%90%8D%E7%A7%B0%7C%3F%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%7C%3F%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%7C%3F%E7%B1%BB%E5%9E%8B%7C%3F%E7%89%88%E6%9C%AC%7Climit%3D500"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wxnn",
+      "name": "无限暖暖",
+      "sort": 514,
+      "servers": [
+        {
+          "id": "wxnn",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告",
+              "url": "https://infinitynikki.nuanpaper.com/api/news"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nikki4",
+      "name": "闪耀暖暖",
+      "sort": 515,
+      "servers": [
+        {
+          "id": "nikki4",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告",
+              "url": "https://nikki4.papegames.cn/api/v1/news"
+            },
+            {
+              "side": "event",
+              "label": "官网公告",
+              "url": "https://nikki4.papegames.cn/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p5x",
+      "name": "女神异闻录：夜幕魅影",
+      "sort": 516,
+      "servers": [
+        {
+          "id": "p5x",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告",
+              "url": "https://p5x.wanmei.com/news/gamenews/index.html"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nte",
+      "name": "异环",
+      "sort": 517,
+      "servers": [
+        {
+          "id": "nte",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告",
+              "url": "https://yh.wanmei.com/news/gamebroad/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tof",
+      "name": "幻塔",
+      "sort": 518,
+      "servers": [
+        {
+          "id": "tof",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告",
+              "url": "https://ht.wanmei.com/news/gamenews/index.html"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hlr",
+      "name": "时空中的绘旅人",
+      "sort": 519,
+      "servers": [
+        {
+          "id": "hlr",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网新闻",
+              "url": "https://hlr.163.com/news/official/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yys",
+      "name": "阴阳师",
+      "sort": 520,
+      "servers": [
+        {
+          "id": "yys",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告",
+              "url": "https://yys.163.com/news/update/index.html"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gakumas",
+      "name": "学园偶像大师",
+      "sort": 521,
+      "servers": [
+        {
+          "id": "gakumas",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "melonpapapapa（日文）",
+              "url": "https://melonpapapapa-n.com/imas_gm_202611/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shinycolors",
+      "name": "偶像大师 闪耀色彩",
+      "sort": 522,
+      "servers": [
+        {
+          "id": "shinycolors",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "melonpapapapa（日文）",
+              "url": "https://melonpapapapa-n.com/imas_sc_202611/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "millisita",
+      "name": "偶像大师 百万现场",
+      "sort": 523,
+      "servers": [
+        {
+          "id": "millisita",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "melonpapapapa（日文）",
+              "url": "https://melonpapapapa-n.com/imas_ml_202611/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "deresute",
+      "name": "偶像大师 灰姑娘女孩",
+      "sort": 524,
+      "servers": [
+        {
+          "id": "deresute",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "melonpapapapa（日文）",
+              "url": "https://melonpapapapa-n.com/imas_cgss_202611/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shanison",
+      "name": "偶像大师 SCSP",
+      "sort": 525,
+      "servers": [
+        {
+          "id": "shanison",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "melonpapapapa（日文）",
+              "url": "https://melonpapapapa-n.com/imas_ss_202611/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pjsk",
+      "name": "初音未来：缤纷舞台",
+      "sort": 526,
+      "servers": [
+        {
+          "id": "pjsk",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Sekai World 卡池表（代理）",
+              "url": "https://gh-proxy.com/https://raw.githubusercontent.com/Sekai-World/sekai-master-db-cn-diff/main/gachas.json"
+            },
+            {
+              "side": "event",
+              "label": "Sekai World 活动表（代理）",
+              "url": "https://gh-proxy.com/https://raw.githubusercontent.com/Sekai-World/sekai-master-db-cn-diff/main/events.json"
+            }
+          ]
+        },
+        {
+          "id": "pjsk-tc",
+          "code": "tw",
+          "label": "繁中服",
+          "timezone": "Asia/Taipei",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Sekai World 卡池表（代理）",
+              "url": "https://gh-proxy.com/https://raw.githubusercontent.com/Sekai-World/sekai-master-db-tc-diff/main/gachas.json"
+            },
+            {
+              "side": "event",
+              "label": "Sekai World 活动表（代理）",
+              "url": "https://gh-proxy.com/https://raw.githubusercontent.com/Sekai-World/sekai-master-db-tc-diff/main/events.json"
+            }
+          ]
+        },
+        {
+          "id": "pjsk-kr",
+          "code": "kr",
+          "label": "韩服",
+          "timezone": "Asia/Seoul",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Sekai World 卡池表（韩文 · 代理）",
+              "url": "https://gh-proxy.com/https://raw.githubusercontent.com/Sekai-World/sekai-master-db-kr-diff/main/gachas.json"
+            },
+            {
+              "side": "event",
+              "label": "Sekai World 活动表（韩文 · 代理）",
+              "url": "https://gh-proxy.com/https://raw.githubusercontent.com/Sekai-World/sekai-master-db-kr-diff/main/events.json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ba",
+      "name": "蔚蓝档案",
+      "sort": 527,
+      "servers": [
+        {
+          "id": "ba-cn",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告",
+              "url": "https://bluearchive-cn.com/api/news/list?pageIndex=1&pageNum=30&type="
+            }
+          ]
+        },
+        {
+          "id": "ba-global",
+          "code": "global",
+          "label": "国际服",
+          "timezone": "UTC",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "GameKee 当期卡池",
+              "url": "https://www.gamekee.com/ba/huodong/15"
+            }
+          ]
+        },
+        {
+          "id": "ba-jp",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官方公告（日文）",
+              "url": "https://api-web.bluearchive.jp/api/news/list?pageIndex=1&pageNum=30"
+            },
+            {
+              "side": "event",
+              "label": "GameKee 当期活动",
+              "url": "https://www.gamekee.com/ba/huodong/15"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arknights",
+      "name": "明日方舟",
+      "sort": 528,
+      "servers": [
+        {
+          "id": "arknights",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官方公告",
+              "url": "https://web-news.hypergryph.com/api/bulletin?lang=zh-cn&code=arknights&page=1&pageSize=30"
+            },
+            {
+              "side": "event",
+              "label": "PRTS 活动解析",
+              "url": "https://prts.wiki/api.php?action=ask&format=json&query=%5B%5B%E6%B4%BB%E5%8A%A8%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%3A%3A%2B%5D%5D%7C%3F%E6%B4%BB%E5%8A%A8%E7%B1%BB%E5%9E%8B%7C%3F%E6%B4%BB%E5%8A%A8%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%7C%3F%E6%B4%BB%E5%8A%A8%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%7C%3F%E5%85%91%E6%8D%A2%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%7Csort%3D%E6%B4%BB%E5%8A%A8%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%7Corder%3Ddesc%7Climit%3D30"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "endfield",
+      "name": "明日方舟：终末地",
+      "sort": 529,
+      "servers": [
+        {
+          "id": "endfield",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Canmoe",
+              "url": "https://end.canmoe.com/zh-CN/banner-calendar"
+            },
+            {
+              "side": "event",
+              "label": "FZ Wiki",
+              "url": "https://fz.wiki/wiki/%E6%B4%BB%E5%8A%A8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fgo",
+      "name": "Fate/Grand Order",
+      "sort": 530,
+      "servers": [
+        {
+          "id": "fgo",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki",
+              "url": "https://fgo.wiki/api.php?action=parse&page=%E5%8D%A1%E6%B1%A0%E4%B8%80%E8%A7%88&prop=text&format=json&formatversion=2"
+            },
+            {
+              "side": "event",
+              "label": "Bwiki",
+              "url": "https://fgo.wiki/api.php?action=parse&page=%E6%B4%BB%E5%8A%A8%E4%B8%80%E8%A7%88&prop=text&format=json&formatversion=2"
+            }
+          ]
+        },
+        {
+          "id": "fgo-jp",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Atlas Academy（日文）",
+              "url": "https://api.atlasacademy.io/export/JP/nice_gacha.json"
+            },
+            {
+              "side": "event",
+              "label": "Atlas Academy（日文）",
+              "url": "https://api.atlasacademy.io/basic/JP/event/search?ongoing=true"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hl",
+      "name": "碧蓝航线",
+      "sort": 531,
+      "servers": [
+        {
+          "id": "hl",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "event",
+              "label": "官网公告",
+              "url": "https://api.biligame.com/news/list?gameExtensionId=103&positionId=2&typeId=1&pageNum=1&pageSize=20"
+            }
+          ]
+        },
+        {
+          "id": "hl-jp",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告（日服）",
+              "url": "https://www.azurlane.jp/api/news/list?index=1&size=10"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crashfever",
+      "name": "粉碎狂热",
+      "sort": 532,
+      "servers": [
+        {
+          "id": "crashfever",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki 卡池一览",
+              "url": "https://wiki.biligame.com/crashfever/api.php?action=ask&format=json&query=%5B%5B%E7%B1%BB%E5%88%AB%3A%3A%E5%8D%A1%E6%B1%A0%5D%5D%7C%3F%E6%A0%87%E9%A2%98%7C%3F%E6%97%B6%E9%97%B4%7C%3F%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%7C%3F%E7%B1%BB%E5%88%AB%7Climit%3D500"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gwdz",
+      "name": "怪物弹珠",
+      "sort": 533,
+      "servers": [
+        {
+          "id": "gwdz",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki 卡池配置",
+              "url": "https://wiki.biligame.com/gwdz/api.php?action=parse&page=Data%3AGachaConfig.json&prop=wikitext&format=json&formatversion=2"
+            },
+            {
+              "side": "event",
+              "label": "Bwiki 活动日历",
+              "url": "https://wiki.biligame.com/gwdz/api.php?action=parse&page=Widget%3A%E6%B8%B8%E6%88%8F%E6%B4%BB%E5%8A%A8%E6%97%A5%E5%8E%86&prop=wikitext&format=json&formatversion=2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kancolle",
+      "name": "舰队Collection",
+      "sort": 534,
+      "servers": [
+        {
+          "id": "kancolle",
+          "code": "jp",
+          "label": "日服",
+          "timezone": "Asia/Tokyo",
+          "probes": [
+            {
+              "side": "event",
+              "label": "wiki 活动一览（wikiwiki）",
+              "url": "https://wikiwiki.jp/kancolle/%E6%9C%9F%E9%96%93%E9%99%90%E5%AE%9A%E5%87%BA%E6%92%83"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "czn",
+      "name": "卡厄斯梦境",
+      "sort": 535,
+      "servers": [
+        {
+          "id": "czn",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "TapTap",
+              "url": "https://www.taptap.cn/app/759688/topic?type=official"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wuhuamixin",
+      "name": "物华弥新",
+      "sort": 536,
+      "servers": [
+        {
+          "id": "wuhuamixin",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki",
+              "url": "https://wiki.biligame.com/whmx/api.php?action=parse&page=限时招集档案&prop=text&format=json&formatversion=2"
+            },
+            {
+              "side": "event",
+              "label": "官方公告",
+              "url": "https://api.biligame.com/news/list?gameExtensionId=613&positionId=2&typeId=4&pageNum=1&pageSize=50"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kedr",
+      "name": "雪松",
+      "sort": 537,
+      "servers": [
+        {
+          "id": "kedr",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki",
+              "url": "https://wiki.biligame.com/kedrgame/api.php?action=parse&page=Template%3A%E9%A6%96%E9%A1%B5%E6%B8%B8%E6%88%8F%E7%89%88%E6%9C%AC%E5%86%85%E5%AE%B9&prop=wikitext&format=json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bjhl",
+      "name": "白荆回廊",
+      "sort": 538,
+      "servers": [
+        {
+          "id": "bjhl",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki 历史卡池",
+              "url": "https://wiki.biligame.com/bjhl/api.php?action=parse&page=历史卡池一览&prop=text&format=json&formatversion=2"
+            },
+            {
+              "side": "event",
+              "label": "Bwiki 活动一览",
+              "url": "https://wiki.biligame.com/bjhl/api.php?action=ask&format=json&query=%5B%5B%E5%88%86%E7%B1%BB%3A%E6%B4%BB%E5%8A%A8%5D%5D%5B%5B%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%3A%3A%2B%5D%5D%7C%3F%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%7C%3F%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%7C%3F%E6%B4%BB%E5%8A%A8%E5%90%8D%E7%A7%B0%7C%3F%E6%B4%BB%E5%8A%A8%E7%B1%BB%E5%9E%8B%7Climit%3D500"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wqmt",
+      "name": "无期迷途",
+      "sort": 539,
+      "servers": [
+        {
+          "id": "wqmt",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki",
+              "url": "https://wiki.biligame.com/wqmt/api.php?action=parse&page=追踪一览&prop=text&format=json&formatversion=2"
+            },
+            {
+              "side": "event",
+              "label": "官方公告",
+              "url": "https://wqmt.aisnogames.com/api/news"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pengpeng",
+      "name": "夜幕之下",
+      "sort": 540,
+      "servers": [
+        {
+          "id": "pengpeng",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "event",
+              "label": "TapTap",
+              "url": "https://www.taptap.cn/app/746164/topic?type=official"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cytq",
+      "name": "炽焰天穹",
+      "sort": 541,
+      "servers": [
+        {
+          "id": "cytq",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官网公告",
+              "url": "https://le3-prod-bili-gs-fever.bilibiligame.net/web/announcement?phoneType=4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "browndust2",
+      "name": "棕色尘埃2",
+      "sort": 542,
+      "servers": [
+        {
+          "id": "browndust2",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "bannerhistory.app（英文）",
+              "url": "https://bannerhistory.app/en/bd2-pickup-history"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reso",
+      "name": "雷索纳斯",
+      "sort": 543,
+      "servers": [
+        {
+          "id": "reso",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki 活动日历",
+              "url": "https://wiki.biligame.com/resonance/index.php?title=活动日历&action=raw"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stellasora",
+      "name": "星塔旅人",
+      "sort": 544,
+      "servers": [
+        {
+          "id": "stellasora",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官方公告",
+              "url": "https://stellasora.yostar.cn/api/resource/news?index=1&size=20&type=notice"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gf2",
+      "name": "少女前线2：追放",
+      "sort": 545,
+      "servers": [
+        {
+          "id": "gf2",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官方公告",
+              "url": "https://gf2-web-preregister-api.sunborngame.com/website/news_list/4?page=1&limit=10"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r1999",
+      "name": "重返未来：1999",
+      "sort": 546,
+      "servers": [
+        {
+          "id": "r1999",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "官方公告",
+              "url": "https://notice.sl916.com/noticecp/client/query?gameId=50001&channelId=100&subChannelId=1009&serverType=4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gachaparty",
+      "name": "盲盒派对",
+      "sort": 547,
+      "servers": [
+        {
+          "id": "gachaparty",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "gacha",
+              "label": "Bwiki 近期盲盒扭蛋",
+              "url": "https://wiki.biligame.com/gachaparty/api.php?action=parse&page=模板:近期盲盒扭蛋&prop=wikitext&format=json&formatversion=2"
+            },
+            {
+              "side": "event",
+              "label": "Bwiki 近期活动",
+              "url": "https://wiki.biligame.com/gachaparty/api.php?action=ask&format=json&query=%5B%5B%E5%88%86%E7%B1%BB%3A%E6%B4%BB%E5%8A%A8%5D%5D%7C%3F%E6%B4%BB%E5%8A%A8%E5%90%8D%E7%A7%B0%7C%3F%E6%B4%BB%E5%8A%A8%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%7C%3F%E6%B4%BB%E5%8A%A8%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%7Csort%3D%E6%B4%BB%E5%8A%A8%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%7Corder%3Ddesc%7Climit%3D100"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ddlezj",
+      "name": "嘟嘟脸恶作剧",
+      "sort": 548,
+      "servers": [
+        {
+          "id": "ddlezj",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "event",
+              "label": "TapTap",
+              "url": "https://www.taptap.cn/app/755194/topic?type=official"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bstar",
+      "name": "蓝色星原：旅谣",
+      "sort": 460,
+      "servers": [
+        {
+          "id": "bstar-cn",
+          "code": "cn",
+          "label": "国服",
+          "timezone": "Asia/Shanghai",
+          "probes": [
+            {
+              "side": "event",
+              "label": "官方公告 API（签名）",
+              "url": "https://api-grp.manjuu.com/announce/web/announcement/pagelatestlist?page=1&pageSize=5",
+              "profile": "manjuu-signed"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

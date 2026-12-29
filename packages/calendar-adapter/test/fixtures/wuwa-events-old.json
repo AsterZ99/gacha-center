@@ -1,0 +1,11 @@
+{
+  "recommend": [
+    {
+      "id": "old-1",
+      "tag": 5,
+      "startTimeMs": 1795575600000,
+      "endTimeMs": 1796241599000,
+      "tabTitle": { "zh-Hans": "旧结构活动" }
+    }
+  ]
+}

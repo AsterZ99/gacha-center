@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "poc/**",
+    "_local/**",
+    "apps/server/openapi.json",
+    "**/*.d.ts",
+    "pnpm-lock.yaml"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "no-unused-vars": "off",
+    "unicorn/no-useless-fallback-in-spread": "off",
+    "unicorn/prefer-spread": "off",
+    "unicorn/no-array-callback-reference": "off",
+    "unicorn/no-array-for-each": "off",
+    "unicorn/prefer-number-properties": "off",
+    "unicorn/no-negated-condition": "off",
+    "unicorn/prefer-string-replace-all": "off",
+    "unicorn/no-array-reduce": "off",
+    "unicorn/prefer-modern-dom-apis": "off",
+    "unicorn/text-encoding-identifier-case": "off",
+    "unicorn/prefer-dom-node-dataset": "off",
+    "unicorn/prefer-dom-node-append": "off",
+    "unicorn/prefer-query-selector": "off",
+    "unicorn/prefer-code-point": "off",
+    "unicorn/prefer-top-level-await": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/no-useless-undefined": "off",
+    "unicorn/no-null": "off",
+    "unicorn/prefer-ternary": "off",
+    "unicorn/explicit-length-check": "off",
+    "unicorn/no-lonely-if": "off",
+    "unicorn/prefer-includes": "off",
+    "typescript/no-explicit-any": "off",
+    "typescript/no-non-null-assertion": "off",
+    "typescript/consistent-type-imports": "off",
+    "no-useless-escape": "off",
+    "triple-slash-reference": "off",
+    "no-constant-binary-expression": "off"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@gacha-center/plugin-registry",
+  "version": "0.1.0-phase1",
+  "private": true,
+  "type": "module",
+  "description": "版本化游戏插件契约、内部注册表与 core/自定义兼容插件（P1）",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test test/registry.test.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@gacha-center/calendar-adapter": "workspace:*",
+    "@gacha-center/plugin-sdk": "workspace:*"
+  },
+  "license": "MIT"
+}

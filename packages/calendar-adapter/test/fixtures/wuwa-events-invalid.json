@@ -1,0 +1,76 @@
+{
+  "game": [
+    {
+      "id": "null-end",
+      "tag": 5,
+      "startTimeMs": 1795575600000,
+      "endTimeMs": null,
+      "tabTitle": "结束缺失"
+    },
+    {
+      "id": "null-start",
+      "tag": 5,
+      "startTimeMs": null,
+      "endTimeMs": 1796241599000,
+      "tabTitle": "开始缺失"
+    },
+    {
+      "id": "empty",
+      "tag": 5,
+      "startTimeMs": "",
+      "endTimeMs": "",
+      "tabTitle": "空字符串"
+    },
+    {
+      "id": "reversed",
+      "tag": 5,
+      "startTimeMs": 1796241599000,
+      "endTimeMs": 1795575600000,
+      "tabTitle": "倒序窗口"
+    },
+    {
+      "id": "huge",
+      "tag": 5,
+      "startTimeMs": 100000000000000000000,
+      "endTimeMs": 100000000000000000000,
+      "tabTitle": "越界时间",
+      "content": "时间待公布"
+    },
+    {
+      "id": "year10000",
+      "tag": 5,
+      "startTimeMs": 253402300800000,
+      "endTimeMs": 253402300800000,
+      "tabTitle": "超出数据库范围",
+      "content": "时间待公布"
+    },
+    {
+      "id": "zero-start",
+      "tag": 5,
+      "startTimeMs": 0,
+      "endTimeMs": 1796241599000,
+      "tabTitle": "零开始"
+    },
+    {
+      "id": "zero-end",
+      "tag": 5,
+      "startTimeMs": 1795575600000,
+      "endTimeMs": 0,
+      "tabTitle": "零结束"
+    },
+    {
+      "id": "blank",
+      "tag": 5,
+      "startTimeMs": "   ",
+      "endTimeMs": "",
+      "tabTitle": "空白时间"
+    },
+    {
+      "id": "boolean",
+      "tag": 5,
+      "startTimeMs": false,
+      "endTimeMs": true,
+      "tabTitle": "布尔时间"
+    }
+  ]
+}

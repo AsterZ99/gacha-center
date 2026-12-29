@@ -1,0 +1,36 @@
+{
+  "name": "@gacha-center/plugin-sdk",
+  "version": "0.1.0-phase1",
+  "private": true,
+  "type": "module",
+  "description": "P8 游戏插件 SDK：插件契约类型 + 采集器接口（不依赖核心源码）",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js",
+      "default": "./lib/index.js"
+    },
+    "./contract": {
+      "types": "./lib/contract.d.ts",
+      "import": "./lib/contract.js",
+      "default": "./lib/contract.js"
+    },
+    "./collector": {
+      "types": "./lib/collector.d.ts",
+      "import": "./lib/collector.js",
+      "default": "./lib/collector.js"
+    }
+  },
+  "files": [
+    "lib",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "license": "MIT"
+}

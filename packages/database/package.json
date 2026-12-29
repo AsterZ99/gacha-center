@@ -1,0 +1,31 @@
+{
+  "name": "@gacha-center/database",
+  "version": "0.1.0-phase1",
+  "private": true,
+  "type": "module",
+  "description": "MariaDB 访问层：drizzle schema、迁移执行器、连接与 preflight",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./migrate": "./src/migrate.ts",
+    "./connection": "./src/connection.ts"
+  },
+  "scripts": {
+    "db:migrate": "node src/migrate.ts up",
+    "db:status": "node src/migrate.ts status",
+    "db:down": "node src/migrate.ts down",
+    "db:gen": "node scripts/gen-ddl.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:verify": "node scripts/verify-db.mjs"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "mysql2": "^3.24.6",
+    "@gacha-center/calendar-adapter": "workspace:*"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11",
+    "node-sql-parser": "^5.4.0"
+  }
+}

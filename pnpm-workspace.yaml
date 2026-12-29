@@ -1,0 +1,8 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "integrations/*"
+
+# drizzle-kit 的 esbuild 构建脚本需要放行（仅开发工具链；M1 不涉及生产运行时）
+allowBuilds:
+  esbuild: true

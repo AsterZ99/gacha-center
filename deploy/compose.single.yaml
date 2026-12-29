@@ -1,0 +1,78 @@
+name: gacha-center-single
+
+# 单镜像示例：一个 app 容器（Fastify 同源提供前端 + API），外部 MariaDB 独立存在。
+# 相比 deploy/compose.yaml 的双镜像（web/nginx + api），此文件把前端并入同一进程、只发布一个端口。
+#
+# 用法：
+#   cp deploy/.env.single.example deploy/.env        # 填 DB 与应用配置
+#   docker compose -f deploy/compose.single.yaml build
+#   docker compose -f deploy/compose.single.yaml --profile tools run --rm migrate
+#   docker compose -f deploy/compose.single.yaml up -d
+services:
+  app:
+    image: ${APP_IMAGE:-gacha-center/app:local}
+    build:
+      context: ..
+      dockerfile: deploy/app.Dockerfile
+    restart: unless-stopped
+    # 应用角色凭据（.env.api 可选，用于把 DB 凭据与公共配置分离）
+    env_file:
+      - path: .env
+        required: false
+      - path: .env.api
+        required: false
+    environment:
+      NODE_ENV: production
+      TZ: "${TZ:-Asia/Shanghai}"
+      API_HOST: 0.0.0.0
+      API_PORT: "8787"
+      # 单镜像：Fastify 同源提供构建后的前端（含 SPA 回退）
+      WEB_DIST_PATH: /app/apps/web/dist
+      ENABLE_SYNC_SCHEDULER: "${ENABLE_SYNC_SCHEDULER:-0}"
+      SYNC_INTERVAL_MINUTES: "${SYNC_INTERVAL_MINUTES:-20}"
+      # 采集状态与（后续）SQLite 都落在持久卷 /data
+      CORE_STATE_PATH: /data/core-state.json
+      # 外部 MariaDB 部署显式声明后端；缺项直接启动失败（不回退 SQLite，见 docs/deployment.md）
+      GC_DB_BACKEND: "${GC_DB_BACKEND:-mariadb}"
+    ports:
+      - "${APP_PORT:-8080}:8787"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    volumes:
+      - app-data:/data
+    # 就绪探针：DB 断开必须 unhealthy（/health 只证明进程存活）
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    deploy:
+      resources:
+        limits: { memory: 640M, cpus: "1.0" }
+
+  # 一次性迁移：docker compose -f deploy/compose.single.yaml --profile tools run --rm migrate
+  # 同镜像运行迁移命令；只注入迁移角色 env（.env.migrate），GC_EXPECTED_DB_NAME 由该文件独立提供。
+  migrate:
+    profiles: ["tools"]
+    image: ${APP_IMAGE:-gacha-center/app:local}
+    build:
+      context: ..
+      dockerfile: deploy/app.Dockerfile
+    env_file:
+      - path: .env
+        required: false
+      - path: .env.migrate
+        required: false
+    environment:
+      NODE_ENV: production
+      TZ: "${TZ:-Asia/Shanghai}"
+    command: ["node", "packages/database/src/migrate.ts", "up"]
+
+volumes:
+  app-data:

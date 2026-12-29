@@ -1,0 +1,62 @@
+name: gacha-center-quick
+
+# 快速安装（D4，面向新装用户）：一个 app 容器 + 本地 SQLite 持久卷 /data，不接外部数据库。
+#
+# 与 deploy/compose.single.yaml（外部 MariaDB）的区别：
+#   · 不读取 .env.api / .env.migrate，也不需要迁移步骤；可选读取 deploy/.env；
+#   · 数据库默认落在命名卷 app-data 的 /data/gacha.sqlite（由服务端按 DATA_DIR 解析，见 docs/quickstart.md）；
+#   · 默认开启采集调度（ENABLE_SYNC_SCHEDULER=1），可直接在容器内定时采集。
+#
+# 用法：
+#   cp deploy/compose.quick.env.example deploy/.env      # 可选：改端口/调度/时区
+#   docker compose -f deploy/compose.quick.yaml up -d
+#   # 打开 http://<host>:8080 自动进入首次设置页
+services:
+  app:
+    image: ${APP_IMAGE:-gacha-center/app:local}
+    build:
+      context: ..
+      dockerfile: deploy/app.Dockerfile
+    restart: unless-stopped
+    # 只读可选公共配置；快速安装不读取 .env.api / .env.migrate。
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      TZ: "${TZ:-Asia/Shanghai}"
+      API_HOST: 0.0.0.0
+      API_PORT: "8787"
+      # 数据目录（SQLite / 采集状态 / 上传资源）；服务端据此定位 /data/gacha.sqlite。
+      DATA_DIR: /data
+      # 单镜像：Fastify 同源提供构建后的前端（含 SPA 回退）
+      WEB_DIST_PATH: /app/apps/web/dist
+      # 快速安装默认开采集；如需只读浏览可设为 0 关闭。
+      ENABLE_SYNC_SCHEDULER: "${ENABLE_SYNC_SCHEDULER:-1}"
+      SYNC_INTERVAL_MINUTES: "${SYNC_INTERVAL_MINUTES:-20}"
+      # 采集状态也落在持久卷，容器重建后不丢。
+      CORE_STATE_PATH: /data/core-state.json
+    ports:
+      - "${APP_PORT:-8080}:8787"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    volumes:
+      - app-data:/data
+    # 就绪探针：数据库不可用必须 unhealthy（/health 只证明进程存活）。
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    deploy:
+      resources:
+        limits: { memory: 640M, cpus: "1.0" }
+
+volumes:
+  app-data:

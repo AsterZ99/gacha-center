@@ -1,0 +1,25 @@
+{
+  "name": "@gacha-center/calendar-adapter",
+  "version": "0.1.0-phase1",
+  "private": true,
+  "type": "module",
+  "description": "gacha-calendar-core 的 Node 适配层：transport（重试/预算）、排期身份与写入决策（ADR-004/005）、归一与同步编排",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./transport": "./src/transport.ts",
+    "./upsert": "./src/upsert.ts",
+    "./normalize": "./src/normalize.ts",
+    "./sync": "./src/sync.ts",
+    "./sync-types": "./src/sync-types.ts",
+    "./memory-store": "./src/memory-store.ts"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "gacha-calendar-core": "0.14.1"
+  },
+  "license": "MIT"
+}

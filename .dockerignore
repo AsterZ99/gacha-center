@@ -1,0 +1,22 @@
+# Docker 构建上下文（镜像只包含运行所需）
+.git
+.gitignore
+node_modules
+**/node_modules
+**/dist
+**/plugin-assets
+**/*.sqlite
+**/*.sqlite-wal
+**/*.sqlite-shm
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/backups
+_local
+_research
+poc
+settings-grouped.png
+*.log
+coverage

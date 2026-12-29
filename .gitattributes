@@ -1,0 +1,21 @@
+# 统一行尾为 LF：仓库以 Linux（WSL/CI/NAS 容器）为主要运行环境，
+# Windows 侧只做编辑，避免 CRLF 噪音与 shell 脚本损坏（见 docs/dev-environment.md）。
+* text=auto eol=lf
+
+# 二进制/生成物不做行尾转换
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary
+*.gz binary
+*.woff2 binary
+
+# 明确保留 LF 的脚本类文件
+*.sh text eol=lf
+*.mjs text eol=lf
+*.ts text eol=lf
+*.vue text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sql text eol=lf
+*.md text eol=lf

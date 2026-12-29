@@ -1,0 +1,16 @@
+{
+  "name": "@gacha-center/api-poc",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Phase 0 PoC：Fastify + OpenAPI 契约验证（内存仓库，不接数据库）",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/swagger": "^9.9.5",
+    "@fastify/swagger-ui": "^6.1.5",
+    "fastify": "^5.12.8"
+  }
+}

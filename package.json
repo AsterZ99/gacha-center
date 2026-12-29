@@ -1,0 +1,33 @@
+{
+  "name": "gacha-center",
+  "version": "0.1.0-phase1",
+  "private": true,
+  "type": "module",
+  "description": "\u4e2a\u4eba\u6e38\u620f\u6d3b\u52a8\u4e0e\u6708\u5361\u7ba1\u7406\u4e2d\u5fc3\uff08Phase 1 \u8fdb\u884c\u4e2d\uff09",
+  "engines": {
+    "node": ">=26.0.0 <27"
+  },
+  "packageManager": "pnpm@11.5.2",
+  "scripts": {
+    "gate": "node scripts/gate-local.mjs",
+    "test": "node --test \"packages/*/test/*.test.mjs\" \"apps/*/test/*.test.mjs\" \"scripts/test/*.test.mjs\"",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "pnpm -r --if-present build",
+    "sync": "node scripts/sync-once.ts",
+    "token": "node scripts/token.ts",
+    "lint": "oxlint --deny-warnings .",
+    "probe:sources": "node scripts/probe-sources.ts"
+  },
+  "devDependencies": {
+    "@gacha-center/calendar-adapter": "workspace:*",
+    "@gacha-center/database": "workspace:*",
+    "@gacha-center/plugin-registry": "workspace:*",
+    "@gacha-center/server": "workspace:*",
+    "@gacha-center/shared": "workspace:*",
+    "@types/node": "^26.6.6",
+    "gacha-calendar-core": "0.14.1",
+    "globals": "^17.14.0",
+    "oxlint": "^1.94.0",
+    "typescript": "^7.0.2"
+  }
+}

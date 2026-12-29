@@ -1,0 +1,81 @@
+name: publish
+
+# 公开发布工作流：手动触发或打 tag 时，构建多架构镜像并推送到公开镜像仓库（默认 GHCR）。
+# 原则：不自动发布、不改版本号——版本与时机由人工决定。
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的镜像标签（例如 v0.1.0）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  # 公开镜像仓库；派生自当前 GitHub 仓库（owner/repo，ghcr 要求小写）。如需推别处改这里。
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+  publish:
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 计算镜像名与标签（小写化）
+        id: meta
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          IMAGE_LC="$(echo "${IMAGE}" | tr '[:upper:]' '[:lower:]')"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$REQUESTED_TAG"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          if ! [[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then echo "无效镜像标签"; exit 1; fi
+          echo "image=$IMAGE_LC" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "将发布 $IMAGE_LC:$TAG（linux/amd64,linux/arm64）"
+
+      - name: Setup QEMU（arm64 模拟）
+        uses: docker/setup-qemu-action@v3
+
+      - name: Setup buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 登录 GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 构建并推送（多架构）
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/app.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+            ${{ steps.meta.outputs.image }}:latest
+          labels: |
+            org.opencontainers.image.title=Gacha Center
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+
+      - name: 摘要
+        run: |
+          echo "已推送：${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }} 与 :latest" >> "$GITHUB_STEP_SUMMARY"
+          echo "许可证文件已包含在镜像的 /app/LICENSE 与 /app/THIRD-PARTY-NOTICES.md。" >> "$GITHUB_STEP_SUMMARY"
