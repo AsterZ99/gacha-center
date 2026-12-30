@@ -9,6 +9,8 @@
 
 > 当前状态：Phase 1 · 单镜像 + SQLite 默认 + 插件化采集（官方插件随镜像预装）。验收证据见[文档](#文档)。
 
+官方游戏插件独立维护于 [gacha-center-plugins](https://github.com/AsterZ99/gacha-center-plugins)。
+
 ## 它解决什么问题
 
 - 某个活动快结束了却忘记领奖；
@@ -57,14 +59,14 @@ gacha-center/
 全新自托管推荐一条命令安装：一个应用容器 + 本地 SQLite（`/data/gacha.sqlite`），无需外部数据库。
 
 ```bash
-# 从源码构建并启动（需要 Docker + 网络）
-docker compose -f deploy/compose.quick.yaml up -d --build
+git clone https://github.com/AsterZ99/gacha-center.git
+cd gacha-center
 
-# 或直接用预构建镜像（推荐）：把 APP_IMAGE 指向公开镜像标签
-cp deploy/compose.quick.env.example deploy/.env
-#   编辑 deploy/.env：APP_IMAGE=ghcr.io/<owner>/gacha-center:<tag>
-docker compose -f deploy/compose.quick.yaml pull app
-docker compose -f deploy/compose.quick.yaml up -d
+# 使用公开预构建镜像（推荐，amd64 / arm64）
+APP_IMAGE=ghcr.io/asterz99/gacha-center:0.1.0-phase1 \
+  docker compose -f deploy/compose.quick.yaml up -d --no-build --pull always
+
+# 或从源码构建：APP_IMAGE=gacha-center/app:local docker compose -f deploy/compose.quick.yaml up -d --build
 ```
 
 浏览器打开 `http://<部署机 IP>:8080` → 自动进入首次设置页（`/setup`）。首次设置口令来自

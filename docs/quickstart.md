@@ -30,8 +30,9 @@ cd gacha-center
 # 可选：改端口 / 时区 / 调度开关
 cp deploy/compose.quick.env.example deploy/.env
 
-# 用预构建镜像（默认，推荐）：不需要构建，直接拉取
-docker compose -f deploy/compose.quick.yaml up -d
+# 用预构建镜像（推荐）：不需要构建，直接拉取
+APP_IMAGE=ghcr.io/asterz99/gacha-center:0.1.0-phase1 \
+  docker compose -f deploy/compose.quick.yaml up -d --no-build --pull always
 
 # 或从源码构建镜像（需要本机有 Docker + 网络拉取依赖）
 docker compose -f deploy/compose.quick.yaml up -d --build
@@ -40,11 +41,11 @@ docker compose -f deploy/compose.quick.yaml up -d --build
 docker compose -f deploy/compose.quick.yaml ps
 ```
 
-预构建镜像默认使用 GHCR 上的多架构镜像（`ghcr.io/<owner>/gacha-center:<tag>`，amd64 / arm64 同一标签）。
+公开预构建镜像为 `ghcr.io/asterz99/gacha-center:0.1.0-phase1`（amd64 / arm64 同一标签）。
 可用 `deploy/.env` 的 `APP_IMAGE` 指向任意镜像仓库或本地构建的标签：
 
 ```ini
-APP_IMAGE=ghcr.io/<owner>/gacha-center:latest
+APP_IMAGE=ghcr.io/asterz99/gacha-center:0.1.0-phase1
 ```
 
 > 镜像发布流程见 [发布与镜像配置](deployment.md#镜像发布ghcr--可选手动)。需要完全离线时，可在联网机器

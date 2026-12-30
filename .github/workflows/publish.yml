@@ -133,3 +133,9 @@ jobs:
         run: |
           echo "已推送：$RELEASE_IMAGE:$RELEASE_TAG 与 :latest" >> "$GITHUB_STEP_SUMMARY"
           echo "许可证文件已包含在镜像的 /app/LICENSE 与 /app/THIRD-PARTY-NOTICES.md。" >> "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    needs: [meta, publish]
+    uses: ./.github/workflows/verify-image.yml
+    with:
+      image: ${{ needs.meta.outputs.image }}:${{ needs.meta.outputs.tag }}

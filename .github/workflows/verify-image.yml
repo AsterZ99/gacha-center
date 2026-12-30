@@ -1,0 +1,52 @@
+name: verify-image
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Public image with tag or digest
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      image:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - name: Codeless public image smoke test
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          docker pull --platform linux/${{ matrix.arch }} "$IMAGE"
+          container=$(docker run -d --read-only --tmpfs /tmp --tmpfs /run -p 127.0.0.1::8787 -e GC_DB_BACKEND=sqlite -e ENABLE_SYNC_SCHEDULER=0 "$IMAGE")
+          trap 'docker rm -fv "$container" >/dev/null 2>&1 || true' EXIT
+          base="http://$(docker port "$container" 8787/tcp)"
+          ready=0
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 2 "$base/health/ready"; then ready=1; break; fi
+            sleep 1
+          done
+          if [[ "$ready" != 1 ]]; then docker logs "$container"; exit 1; fi
+          curl -fsS "$base/api/v1/setup/status" | grep -q '"needsSetup":true'
+          curl -fsS -o /dev/null "$base/api/v1/plugin-assets/nte/game-themes/nte.jpg"
+          docker exec "$container" test -f /app/LICENSE
+          docker exec "$container" test -f /app/THIRD-PARTY-NOTICES.md
+          docker exec "$container" node apps/server/scripts/sync-once.ts --check
