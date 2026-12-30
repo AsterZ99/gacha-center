@@ -315,7 +315,7 @@ TOKEN='粘贴 token'
 ### 镜像发布（GHCR · 可选手动）
 
 > 发布工作流：[`.github/workflows/publish.yml`](../.github/workflows/publish.yml)。它**只在手动触发或打 tag 时**运行，
-> 使用 `deploy/app.Dockerfile` 构建 `linux/amd64` + `linux/arm64` 并以**同一 tag** 推送到
+> 使用 `deploy/app.Dockerfile` 在原生 amd64 与 arm64 Runner 上分别构建，两个架构均成功后合并为**同一 tag** 推送到
 > `ghcr.io/<owner>/gacha-center`。不自动推送、不改版本号——版本与发布时机由人工决定。
 
 ```text
@@ -324,7 +324,7 @@ TOKEN='粘贴 token'
   2) 打 tag 推送：推送形如 v* 的 tag
 产出：
   ghcr.io/<owner>/gacha-center:<tag>   （多架构 manifest，amd64 + arm64）
-  ghcr.io/<owner>/gacha-center:latest  （仅 tag 触发时）
+  ghcr.io/<owner>/gacha-center:latest  （两种触发方式均更新）
 ```
 
 > 权限：workflow 使用仓库自带的 `GITHUB_TOKEN` 推 GHCR（`packages: write`），无需额外 secret。
