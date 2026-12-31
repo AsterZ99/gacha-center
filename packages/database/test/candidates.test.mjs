@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CandidateWriteAmbiguousError, candidateContentHash, createEventCandidate,
-  legacyCandidateContentHash, listEventCandidates,
+  legacyCandidateContentHash, listEventCandidates, reviewEventCandidate,
 } from '../src/repositories/candidates.ts';
 
 const input = {
@@ -150,5 +150,66 @@ describe('event candidates repo', () => {
     assert.equal(list.length, 1);
     assert.match(captured.sql, /c\.status = \?/);
     assert.deepEqual(captured.params, ['pending', 10]);
+  });
+
+  it('MariaDB 确认已有目标：UPDATE events 必须同时写 needs_review=0 并保留目标 ID', async () => {
+    const BASE = Date.parse('2026-11-30T02:00:00.000Z');
+    const HOUR = 3600 * 1000;
+    let eventUpdate = null;
+    let candidateAccepted = false;
+    const candidateBase = {
+      id: 11, game_server_id: 'hsr', kind: 'event', title: '改期活动', subtitle: null,
+      starts_at: new Date(BASE), ends_at: new Date(BASE + 48 * HOUR),
+      starts_confidence: 'exact', ends_confidence: 'exact',
+      source_url: 'https://example.com/post', source_label: '社区 Wiki', source_trust: 'community',
+      evidence: 'evidence', source_key: null, source_namespace: null, source_notice_id: null, source_item_id: null,
+      status: 'pending', target_event_id: 42, review_note: null, reviewed_by: null, reviewed_at: null,
+      created_by_client: 'mcp', content_hash: 'h', created_at: new Date(BASE), updated_at: new Date(BASE),
+      t_target_id: 42, t_title: '改期活动', t_starts_at: new Date(BASE), t_ends_at: new Date(BASE + 2 * HOUR),
+      t_starts_confidence: 'exact', t_ends_confidence: 'exact', t_status: 'scheduled',
+      t_external_key: 'ek', t_updated_at: new Date(BASE), t_review_version: 1,
+    };
+    const eventRow = {
+      id: 42, game_server_id: 'hsr', kind: 'event', title: '改期活动',
+      starts_at: new Date(BASE), ends_at: new Date(BASE + 2 * HOUR),
+      starts_confidence: 'exact', ends_confidence: 'exact', status: 'scheduled',
+      external_key: 'ek', category: null, content_hash: 'old', updated_at: new Date(BASE), review_version: 1,
+    };
+    const conn = {
+      beginTransaction: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      query: async (sql, params) => {
+        if (sql.includes('FROM event_candidates c') && sql.includes('FOR UPDATE')) return [[candidateBase], []];
+        if (sql.includes('FROM events WHERE id = ? FOR UPDATE')) return [[eventRow], []];
+        if (sql.startsWith('UPDATE events')) {
+          eventUpdate = { sql, params };
+          return [{ affectedRows: 1 }, []];
+        }
+        if (sql.includes('FROM reminder_occurrences')) return [[], []];
+        if (sql.startsWith('INSERT INTO event_changes')) return [{ affectedRows: 1 }, []];
+        if (sql.startsWith("UPDATE event_candidates SET status='accepted'")) {
+          candidateAccepted = true;
+          return [{ affectedRows: 1 }, []];
+        }
+        if (sql.includes('FROM event_candidates c')) {
+          return [[{ ...candidateBase, status: 'accepted', reviewed_by: 'ops', reviewed_at: new Date(BASE + HOUR) }], []];
+        }
+        if (sql.includes('FROM events WHERE id=?')) {
+          return [[{ ...eventRow, starts_at: new Date(BASE), ends_at: new Date(BASE + 48 * HOUR), status: 'scheduled', updated_at: new Date(BASE + HOUR), review_version: 2 }], []];
+        }
+        throw new Error(`unexpected SQL: ${sql}`);
+      },
+    };
+    const r = await reviewEventCandidate(conn, {
+      id: 11, action: 'confirm', reviewer: 'ops', note: '确认', now: BASE + HOUR, expectedTargetVersion: 1,
+    });
+    assert.equal(r.kind, 'ok');
+    assert.equal(r.event.id, 42);
+    assert.equal(candidateAccepted, true);
+    assert.ok(eventUpdate, '必须执行 UPDATE events');
+    assert.match(eventUpdate.sql, /needs_review=0/);
+    assert.match(eventUpdate.sql, /manual_override=1/);
+    assert.equal(eventUpdate.params.at(-1), 42, '必须更新原目标事件 ID，保留其个人进度');
   });
 });
