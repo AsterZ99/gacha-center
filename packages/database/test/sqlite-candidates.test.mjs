@@ -175,9 +175,9 @@ describe('sqlite event candidates repo', () => {
     assert.equal(again.status, 'rejected');
   });
 
-  it('确认已有目标：需要 expectedTargetVersion，版本不符 → target_changed；相符 → 更新事件 + 版本 +1 + manual_override', async () => {
+  it('确认已有目标：需要 expectedTargetVersion，版本不符 → target_changed；相符 → 更新事件 + 版本 +1 + manual_override + 清除待核对', async () => {
     const { db, adb } = makeDb();
-    const eventId = insertEvent(db, { title: '改期活动', startsAt: BASE, endsAt: BASE + 2 * HOUR });
+    const eventId = insertEvent(db, { title: '改期活动', startsAt: BASE, endsAt: BASE + 2 * HOUR, needsReview: true });
     const cand = await createEventCandidate(adb, { ...input, targetEventId: eventId, title: '改期活动' });
 
     const noVer = await reviewEventCandidate(adb, {
@@ -201,9 +201,10 @@ describe('sqlite event candidates repo', () => {
     assert.equal(ok.event.startsAt, BASE);
     assert.equal(ok.event.endsAt, BASE + 48 * HOUR);
 
-    const row = db.prepare('SELECT manual_override, review_version, status FROM events WHERE id = ?').get(eventId);
+    const row = db.prepare('SELECT manual_override, review_version, status, needs_review FROM events WHERE id = ?').get(eventId);
     assert.equal(Number(row.manual_override), 1);
     assert.equal(Number(row.review_version), 2);
+    assert.equal(Number(row.needs_review), 0, '人工确认后必须转正，否则仍被默认列表过滤且不能提醒');
   });
 
   it('新活动确认：无可靠身份 → identity_required（保持 pending，待核对）', async () => {

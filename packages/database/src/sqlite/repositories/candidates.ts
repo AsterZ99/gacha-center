@@ -422,7 +422,7 @@ async function confirmNewCandidate(
 
 /**
  * 确认/驳回候选（单事务）：
- *  - confirm：锁候选 + 目标事件；校验目标仍在；更新事件时间/分侧可信度、content_hash，并置 manual_override=1
+ *  - confirm：锁候选 + 目标事件；校验目标仍在；更新事件时间/分侧可信度、content_hash、needs_review=0，并置 manual_override=1
  *    （后续采集不得用上游旧值覆盖）；候选 accepted；写 event_changes(manual_confirmed)。
  *  - reject：只更新候选状态/审核元数据。
  */
@@ -484,7 +484,7 @@ export async function reviewEventCandidate(
     await tx.prepare(
       `UPDATE events
           SET starts_at=?, ends_at=?, starts_confidence=?, ends_confidence=?, content_hash=?, status=?,
-              manual_override=1, manual_override_at=?, manual_override_note=?, updated_at=?,
+              needs_review=0, manual_override=1, manual_override_at=?, manual_override_note=?, updated_at=?,
               review_version = review_version + 1
         WHERE id=?`,
     ).run(toIsoOrNull(startsAt), toIsoOrNull(endsAt),
