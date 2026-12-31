@@ -9,10 +9,10 @@
 | 条目 id | 游戏 · 区服 | tz | 卡池侧来源 → URL | 活动侧来源 → URL | 备选 |
 |---|---|---|---|---|---|
 | `genshin` | 原神 · 国服 | Asia/Shanghai | Bwiki 往期祈愿 → `wiki.biligame.com/ys/api.php?action=parse&page=往期祈愿…` | Bwiki 活动一览 → `wiki.biligame.com/ys/api.php?action=ask&query=分类:活动…` | 米游社公告 |
-| `hsr` | 星穹铁道 · 国服 | Asia/Shanghai | 米哈游官方公告 → `api-takumi-static.mihoyo.com/content_v2_user/app/…/getContentList?iChanId=257` | Bwiki 活动一览 → `wiki.biligame.com/sr/api.php?action=parse&page=活动一览…` | Bwiki 历史跃迁、米游社 |
+| `hsr` | 星穹铁道 · 国服 | Asia/Shanghai | 米哈游官方公告 → `api-takumi-static.mihoyo.com/content_v2_user/app/…/getContentList?iChanId=257` | Bwiki 活动一览 → `wiki.biligame.com/sr/api.php?action=parse&page=活动一览…`（`plugin-hsr` 解析，并按官方版本更新公告锚定「版本更新后」） | Bwiki 历史跃迁、米游社 |
 | `zzz` | 绝区零 · 国服 | Asia/Shanghai | 官方公告 → `api-takumi-static.mihoyo.com/…/getContentList?iChanId=279` | **同一条源**（复用一次请求） | Bwiki 往期调频、米游社 |
 | `wuwa` | 鸣潮 · 国服 | Asia/Shanghai | 官方公告 → `aki-gm-resources-back.aki-game.com/gamenotice/G152/…/entrypoint.json` → `zh-Hans.json` | **同一条源**（活动侧适配器读取 `game[tag=3/5]`） | Bwiki 角色轮换池 / 活动日历 |
-| `hl` | 碧蓝航线 · 国服 | Asia/Shanghai | **BWiki 限时建造存档** → `wiki.biligame.com/blhx/api.php?action=parse&prop=wikitext&page=建造模拟器/限时建造/存档区`（社区源，补 gacha） | 官网公告 → `api.biligame.com/news/list?gameExtensionId=103&positionId=2&typeId=1` | — |
+| `hl` | 碧蓝航线 · 国服 | Asia/Shanghai | **BWiki 限时建造存档** + 当期活动专题回退 → `wiki.biligame.com/blhx/api.php?action=parse&prop=wikitext&page=建造模拟器/限时建造/存档区`（社区源，补 gacha） | 官网公告 → `api.biligame.com/news/list?gameExtensionId=103&positionId=2&typeId=1`（`plugin-azur-lane` 聚合近期多篇维护公告） | — |
 | `hl-jp` | 碧蓝航线 · 日服 | Asia/Tokyo | 官网公告 → `www.azurlane.jp/api/news/list?index=1&size=10` | 同一条源 | — |
 | `nte` | 异环 · 国服 | Asia/Shanghai | 官网公告 → `yh.wanmei.com/news/gamebroad/` | 同一条源 | LDSHOP（第三方，未启用） |
 | `ba-cn` | 蔚蓝档案 · 国服 | Asia/Shanghai | 官网公告 → `bluearchive-cn.com/api/news/list?pageIndex=1&pageNum=30` | 同一条源 | — |
@@ -21,7 +21,7 @@
 
 > 其余条目（明日方舟、FGO、赛马娘、偶像大师系、公主连结、碧蓝幻想、战双、无期迷途、重返未来 1999…）由 core `listGames()` 动态提供；`SYNC_TARGET_IDS` 未设置时同步全部 61 个已配置条目，仍可按 id 限流。
 >
-> 蓝色星原国服为 core 之外的自定义源：`packages/calendar-adapter/src/custom-bstar.ts`，解析官方公告 API 并纳入同一个 `syncAll`/DB 流程。
+> 蓝色星原国服为自定义插件源：`@gacha-center/plugin-bstar` 解析官方公告 API，并以 GAGETHER 社区活动作为 event 侧补充；与其它官方插件一样纳入同一个 `syncAll`/DB 流程。
 
 ## 2. 实测兼容性矩阵
 
@@ -56,7 +56,13 @@
 ### G3 碧蓝航线国服卡池 unconfigured
 - **根因**：上游未配置国服卡池源（`source` 为空）。
 - **方案**：B 站游戏公告 API 能拿到公告列表，卡池在"限时建造"类公告正文里 → 写**一个**自有解析器（仅此一款），挂在 `sources` 上作为 `custom` 源；无公告期间自然 nomatch。
-- **现状**：`hl:gacha` 由 `packages/calendar-adapter/src/hl-gacha.ts` 的 BWiki override 补齐（`RecordOverride.side = 'gacha'`）。关闭 `hl:gacha` 后该 override 在发请求前被跳过，**不再请求 BWiki**（旧卡池保留）；`hl:event` 仍由 core 整区服抓取。
+- **现状**：`hl:gacha` 与 `hl:event` 均由官方插件 `@gacha-center/plugin-azur-lane` 提供单侧 SDK 采集器；关闭 `hl:gacha` 后在发请求前被跳过（旧卡池保留）。
+- **卡池回退**：BWiki 存档区通常只收录已结束卡池；当期池来自「活动专题」页。最近变更窗口已放宽到 500 条并逐个候选页尝试，避免活动专题被存档区编辑挤出后长期 `nomatch`。
+- **活动聚合**：core 只取最新一篇包含当期活动的维护公告；插件改为聚合最近 8 篇（60 天内）维护公告中的当前/未来活动，同名活动以新公告为准。日期端点只从紧邻日期的文本读取时间/「维护」语义：`~M月D日维护` 按港区维护开始 `10:00` 视为结束（`ends_confidence=inferred`），避免把下一句的「每日00:00」误读为结束时刻。
+
+### G6 星铁 BWiki「版本更新后」与待核对
+- **根因**：BWiki 活动一览的版本更新活动起点只写 `4.8版本更新后~`；旧实现 `startTs=null` → 每轮同步都被核心判为「时间缺失 → needsReview」，默认列表（MCP `includeNeedsReview=false`）会过滤掉。
+- **修复**：`plugin-hsr` 读取 BWiki 活动行的「类型」列保留 `version`/`event` kind，并从星铁官方公告列表提取各版本更新日，将 `X.Y版本更新后` 锚定到更新日 `10:00`（`starts_confidence=inferred`，原文记录推算来源）；仍无锚点时保持 `unknown` 交给待核对。
 
 ### G4 碧蓝航线日服卡池 nomatch
 - **低优先**（主玩国服）。若后续要做：检查日服 `news/list` 的分类参数，卡池公告应在 `お知らせ`/`イベント` 分类。
