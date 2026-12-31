@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { fetchBstarRecord, htmlText, parseWindowFromText, BSTAR_ENTRY } from '../src/custom-bstar.ts';
-import { mergeMainAndDetail, normalizeSide } from '../src/normalize.ts';
+import { inferConfidenceFromRaw, mergeMainAndDetail, normalizeSide } from '../src/normalize.ts';
 
 describe('蓝色星原公告解析', () => {
   it('解析精确起止与开服后起点', () => {
@@ -19,6 +19,12 @@ describe('蓝色星原公告解析', () => {
     assert.equal(parsed.startTs, Date.parse('2026-12-01T10:00:00+08:00'));
     assert.equal(parsed.endTs, Date.parse('2026-12-17T03:59:00+08:00'));
     assert.equal(parseWindowFromText('2026年12月17日 03:59 - 2026年12月1日 10:00'), null);
+  });
+
+  it('连字符区间的结束端点不会被起点“更新后”误标 inferred', () => {
+    const raw = '2026年12月17日更新后 - 2027年1月5日 03:59（UTC+8）';
+    assert.equal(inferConfidenceFromRaw(raw, 'start', Date.parse('2026-12-17T00:00:00+08:00')).confidence, 'inferred');
+    assert.equal(inferConfidenceFromRaw(raw, 'end', Date.parse('2027-01-05T03:59:00+08:00')).confidence, 'exact');
   });
 
   it('去标签后保留日期文本，不把概率公示当活动', async () => {

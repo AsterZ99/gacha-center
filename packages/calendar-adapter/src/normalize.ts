@@ -124,7 +124,8 @@ export function sideStatusOf(rec: CoreGameRecord, side: Side): { status: 'ok' | 
 export function inferConfidenceFromRaw(raw: string | null | undefined, endpoint: 'start' | 'end', ts: number | null | undefined): { confidence: Confidence; rule: string | null } {
   if (ts == null) return { confidence: 'unknown', rule: null };
   const text = String(raw ?? '');
-  const parts = text.split(/\s*[~〜～]\s*/);
+  // 兼容 core/自定义源的多种区间分隔符；未加空格的日期连字符（2026-12-17）不能被当成区间分隔。
+  const parts = text.split(/\s*(?:[~〜～]|至)\s*|\s+[-–—]\s+/);
   const segment = endpoint === 'start' ? (parts[0] ?? '') : (parts[parts.length - 1] ?? '');
   if (/版本更新后|维护结束后|维护后|更新后/.test(segment)) {
     return { confidence: 'inferred', rule: endpoint === 'start' ? 'after-maintenance-or-version-update' : 'after-maintenance' };
