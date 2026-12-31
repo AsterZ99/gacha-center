@@ -422,3 +422,100 @@ describe('旧行候选不唯一', () => {
     assert.notEqual(plan.targetId, 492);
   });
 });
+
+describe('置信度变化与存量事件受控对账', () => {
+  const NOW_HSR = D('2026-12-31T14:00:00+08:00');
+  const hsrIncoming = (overrides = {}) => ({
+    gameServerId: 'hsr', kind: 'event', title: '「巡星之礼」第二十八期',
+    startsAt: D('2026-12-23T11:00:00+08:00'), endsAt: D('2027-02-01T03:59:00+08:00'),
+    startsConfidence: 'inferred', endsConfidence: 'exact', sourceKey: 'hsr:event',
+    ...overrides,
+  });
+  const legacyRow = (overrides = {}) => ({
+    id: 317, gameServerId: 'hsr', kind: 'event', title: '「巡星之礼」第二十八期',
+    titleNorm: normalizeTitle('「巡星之礼」第二十八期'),
+    startsAt: null, endsAt: D('2027-02-01T03:59:00+08:00'),
+    startsConfidence: 'unknown', endsConfidence: 'exact', category: '活动',
+    sourceKey: 'hsr:event', contentHash: 'legacy-hash', status: 'active',
+    needsReview: true, stableId: null, ...overrides,
+  });
+
+  test('内容哈希不含置信度：仅 endsConfidence/startsConfidence 变化也必须 update', () => {
+    const base = {
+      gameServerId: 'bstar-cn', kind: 'gacha', title: '羁点观测「一刃入鞘」',
+      startsAt: null, endsAt: D('2027-01-05T03:59:00+08:00'),
+      sourceKey: 'bstar-cn:gacha', sourceNamespace: 'manjuu-bstar-announcement',
+      noticeId: '922135239734726656', itemId: 'window',
+    };
+    const created = planUpsert([], { ...base, endsConfidence: 'inferred' }, { now: NOW });
+    const row = asRow(created, 501);
+    const same = planUpsert([row], { ...base, endsConfidence: 'inferred' }, { now: NOW });
+    assert.equal(same.action, 'noop');
+    const fixed = planUpsert([row], { ...base, endsConfidence: 'exact' }, { now: NOW });
+    assert.equal(fixed.action, 'update', '仅置信度变化不得被内容哈希短路成 noop');
+    assert.equal(fixed.targetId, 501);
+    assert.equal(fixed.event.endsConfidence, 'exact');
+    assert.ok(fixed.changes.some((c) => c.changeType === 'confidence_changed' && c.field === 'endsConfidence'));
+  });
+
+  test('仅 startsConfidence 变化也 update 并记录 confidence_changed', () => {
+    const base = hsrIncoming({ startsConfidence: 'unknown' });
+    const row = asRow(planUpsert([], base, { now: NOW_HSR }), 601);
+    const plan = planUpsert([row], { ...base, startsConfidence: 'inferred' }, { now: NOW_HSR });
+    assert.equal(plan.action, 'update');
+    assert.equal(plan.targetId, 601);
+    assert.equal(plan.event.startsConfidence, 'inferred');
+    assert.ok(plan.changes.some((c) => c.changeType === 'confidence_changed' && c.field === 'startsConfidence'));
+  });
+
+  test('存量缺开始时间待核对行：唯一同源同名同结束窗口 → 原位补时间、清待核对、保留 ID', () => {
+    const old = legacyRow();
+    const plan = planUpsert([old], hsrIncoming(), { now: NOW_HSR });
+    assert.equal(plan.action, 'update');
+    assert.equal(plan.targetId, 317, '必须复用旧事件 ID，个人进度才不会丢');
+    assert.equal(plan.event.startsAt, D('2026-12-23T11:00:00+08:00'));
+    assert.equal(plan.event.needsReview, false, '唯一窗口对账后应转正，避免默认列表继续过滤');
+    assert.ok(plan.changes.some((c) => c.changeType === 'review_resolved'));
+    assert.ok(plan.changes.some((c) => c.changeType === 'confidence_changed' && c.field === 'startsConfidence'));
+  });
+
+  test('存量结束年写错（2026-02-01）→ 同月日时分秒唯一对账并纠正年份', () => {
+    const old = legacyRow({
+      id: 318, endsAt: D('2026-02-01T03:59:00+08:00'), status: 'ended',
+    });
+    const plan = planUpsert([old], hsrIncoming(), { now: NOW_HSR });
+    assert.equal(plan.action, 'update');
+    assert.equal(plan.targetId, 318);
+    assert.equal(plan.event.endsAt, D('2027-02-01T03:59:00+08:00'));
+    assert.equal(plan.event.status, 'active');
+    assert.equal(plan.event.needsReview, false);
+  });
+
+  test('存量类型迁移：旧 event 行唯一匹配到新 version 分类 → 更新 kind 但保留 ID', () => {
+    const old = legacyRow({
+      id: 16, kind: 'event', title: '「剧场版绒绒号：欢闹厨房」',
+      titleNorm: normalizeTitle('「剧场版绒绒号：欢闹厨房」'),
+      startsAt: D('2026-11-11T04:00:00+08:00'), endsAt: D('2026-12-23T03:59:00+08:00'),
+      startsConfidence: 'exact', status: 'ended', needsReview: false,
+    });
+    const plan = planUpsert([old], hsrIncoming({
+      kind: 'version', title: '「剧场版绒绒号：欢闹厨房」', category: '版本活动',
+      startsAt: D('2026-11-11T11:00:00+08:00'), endsAt: D('2026-12-23T03:59:00+08:00'),
+    }), { now: NOW_HSR });
+    assert.equal(plan.action, 'update');
+    assert.equal(plan.targetId, 16);
+    assert.equal(plan.event.kind, 'version');
+    assert.ok(plan.changes.some((c) => c.changeType === 'kind_migrated' && c.field === 'kind'));
+  });
+
+  test('存量候选不唯一 → 不自动认领，继续新建待核对', () => {
+    const existing = [
+      legacyRow({ id: 401 }),
+      legacyRow({ id: 402, contentHash: 'legacy-hash-2' }),
+    ];
+    const plan = planUpsert(existing, hsrIncoming(), { now: NOW_HSR });
+    assert.equal(plan.action, 'create');
+    assert.equal(plan.event.needsReview, true);
+    assert.equal(plan.targetId, undefined);
+  });
+});

@@ -139,7 +139,7 @@ export const events = mysqlTable('events', {
 export const eventChanges = mysqlTable('event_changes', {
   id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
   eventId: bigint('event_id', { mode: 'number', unsigned: true }).notNull().references(() => events.id),
-  changeType: varchar('change_type', { length: 24 }).notNull(), // created|rescheduled|postponed|ended_early|cancelled|restored|vanished|source_failed|identity_preserved|confidence_changed
+  changeType: varchar('change_type', { length: 24 }).notNull(), // created|rescheduled|postponed|ended_early|cancelled|restored|vanished|source_failed|identity_preserved|confidence_changed|kind_migrated|review_resolved
   oldValues: json('old_values'),
   newValues: json('new_values'),
   syncRunId: bigint('sync_run_id', { mode: 'number', unsigned: true }),

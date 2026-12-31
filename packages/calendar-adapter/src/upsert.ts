@@ -33,6 +33,8 @@ export type ChangeType =
   | 'confidence_changed'
   | 'restored'
   | 'identity_preserved'
+  | 'kind_migrated'
+  | 'review_resolved'
   | 'source_failed';
 
 /** 单条变更记录（append-only）。 */
@@ -279,6 +281,27 @@ function preserveReview<T extends { needsReview: boolean }>(merged: T, hit: Exis
   return hit.needsReview ? { ...merged, needsReview: true } : merged;
 }
 
+/** 内容哈希不含置信度：比较“内容是否相同”时必须同时看分侧置信度（仅置信度变化也要更新并重排提醒）。 */
+function sameConfidence(existing: ExistingEvent, row: { startsConfidence: Confidence; endsConfidence: Confidence }): boolean {
+  return (existing.startsConfidence ?? 'unknown') === row.startsConfidence
+    && (existing.endsConfidence ?? 'unknown') === row.endsConfidence;
+}
+
+function sameContent(existing: ExistingEvent, row: PlannedEvent): boolean {
+  return existing.contentHash === row.contentHash && sameConfidence(existing, row);
+}
+
+/** 结束时刻在同一月日时分秒（忽略年份）：用于受控对账旧解析器写错的跨年/年份。 */
+function sameMonthDayTime(a: number, b: number): boolean {
+  const da = new Date(a);
+  const db = new Date(b);
+  return da.getUTCMonth() === db.getUTCMonth()
+    && da.getUTCDate() === db.getUTCDate()
+    && da.getUTCHours() === db.getUTCHours()
+    && da.getUTCMinutes() === db.getUTCMinutes()
+    && da.getUTCSeconds() === db.getUTCSeconds();
+}
+
 // ───────────────────────────── 写入决策 ─────────────────────────────
 
 /**
@@ -371,7 +394,7 @@ export function planUpsert(
       }
       return { action: 'create', event: row, changes: [{ changeType: 'created', field: '*', from: null, to: row.contentHash }] };
     }
-    if (hit.contentHash === row.contentHash && hit.status === row.status) {
+    if (sameContent(hit, row) && hit.status === row.status) {
       // 人工覆盖行：上游已追平也要走 update，让 sync-store 解除 manual_override。
       if (hit.manualOverride) {
         return { action: 'update', targetId: hit.id, event: preserveReview(mergeIdentity(row, hit), hit), changes: [] };
@@ -387,8 +410,54 @@ export function planUpsert(
     const manualHits = existing.filter((e) => e.manualOverride === true && e.externalKey === row.externalKey && e.kind === row.kind);
     if (manualHits.length === 1) {
       const hit = manualHits[0];
-      const changes = hit.contentHash === row.contentHash && hit.status === row.status ? [] : diffOf(inflate(hit, now), row);
+      const changes = sameContent(hit, row) && hit.status === row.status ? [] : diffOf(inflate(hit, now), row);
       return { action: 'update', targetId: hit.id, event: preserveReview(mergeIdentity(row, hit), hit), changes };
+    }
+  }
+
+  // ①c 存量事件受控对账（无稳定 ID 来源，如星铁 BWiki）：
+  //   · 旧行缺开始时间且为「待核对」（HSR「版本更新后」），或
+  //   · 旧行类型与新分类不同（旧 core `event` → 新解析器 `version`）；
+  //   · 同来源 + 同标题 + 结束窗口一致（允许旧跨年错误：月日时分秒相同），且同批只有这一条 incoming。
+  //   只有唯一候选才原位修复并保留事件 ID/个人进度；匹配不唯一则维持原审核/新建逻辑。
+  if (row.stableId == null && row.sourceKey != null && row.startsAt != null && row.endsAt != null) {
+    const incomingFamily = batch.filter((candidate) => candidate.gameServerId === row.gameServerId
+      && (candidate.sourceKey ?? null) === row.sourceKey
+      && normalizeTitle(candidate.title) === titleNorm);
+    const normalMatchExists = existing.some((e) => e.gameServerId === row.gameServerId
+      && e.kind === row.kind
+      && (e.sourceKey ?? null) === row.sourceKey
+      && normalizeTitle(e.title ?? '') === titleNorm
+      && windowsOverlap(e.startsAt, e.endsAt, row.startsAt, row.endsAt) === true);
+    if (incomingFamily.length === 1 && !normalMatchExists) {
+      const candidates = existing.filter((e) => {
+        if (e.gameServerId !== row.gameServerId || e.stableId) return false;
+        if ((e.sourceKey ?? null) !== row.sourceKey) return false;
+        if (normalizeTitle(e.title ?? '') !== titleNorm) return false;
+        if (e.endsAt == null) return false;
+        if (e.endsAt !== row.endsAt && !sameMonthDayTime(e.endsAt, row.endsAt!)) return false;
+        const kindChanged = e.kind !== row.kind;
+        const missingStartNeedsReview = e.startsAt == null && e.needsReview === true;
+        if (!kindChanged && !missingStartNeedsReview) return false;
+        if (e.startsAt != null && windowsOverlap(e.startsAt, e.endsAt, row.startsAt, row.endsAt) !== true) return false;
+        return true;
+      });
+      if (candidates.length === 1) {
+        const legacy = candidates[0];
+        const changes = diffOf(inflate(legacy, now), row);
+        if (legacy.needsReview) {
+          changes.push({
+            changeType: 'review_resolved', field: 'needsReview', from: true, to: false,
+            note: '存量事件按唯一来源/标题/结束窗口对账，保留原事件 ID 与进度',
+          });
+        }
+        return {
+          action: 'update',
+          targetId: legacy.id,
+          event: { ...mergeIdentity(row, legacy), needsReview: false },
+          changes,
+        };
+      }
     }
   }
 
@@ -406,7 +475,7 @@ export function planUpsert(
   // ② a. 唯一候选且窗口重叠 → 自动匹配（改期/时间补录），**保留旧身份的 ID 字段**
   if (overlapping.length === 1 && !timeMissing) {
     const hit = overlapping[0];
-    if (hit.contentHash === row.contentHash && hit.status === row.status) {
+    if (sameContent(hit, row) && hit.status === row.status) {
       // 人工覆盖行：即便窗口/内容已追平，也要 update 以便清除 manual_override。
       if (hit.manualOverride) {
         return { action: 'update', targetId: hit.id, event: preserveReview(mergeIdentity(row, hit), hit), changes: [] };
@@ -424,7 +493,7 @@ export function planUpsert(
   // ② a-2. 待核对幂等（ADR-011）：若已存在内容完全相同的待核对行，直接复用。
   //   多候选 / 时间缺失这类输入无法建立身份，重复同步必须 noop，否则每次同步都新增一行。
   const pendingPool = (sourceComparable ? sameTitle : titleOnly).filter((e) => e.needsReview === true);
-  const pendingTwin = pendingPool.find((e) => e.contentHash === row.contentHash
+  const pendingTwin = pendingPool.find((e) => e.contentHash === row.contentHash && sameConfidence(e, row)
     && (windowsOverlap(e.startsAt, e.endsAt, row.startsAt, row.endsAt) !== false));
   if (pendingTwin) {
     return { action: 'noop', targetId: pendingTwin.id, changes: [] };
@@ -440,7 +509,7 @@ export function planUpsert(
         && (e.endsAt ?? null) === (row.endsAt ?? null));
     if (pendingSameBucket.length === 1) {
       const hit = pendingSameBucket[0];
-      if (hit.contentHash === row.contentHash && hit.status === row.status) {
+      if (sameContent(hit, row) && hit.status === row.status) {
         return { action: 'noop', targetId: hit.id, changes: [] };
       }
       return { action: 'update', targetId: hit.id, event: preserveReview(mergeIdentity(row, hit), hit), changes: diffOf(hit, row) };
@@ -492,6 +561,12 @@ function diffOf(prev: ExistingEvent & { titleNorm: string }, next: PlannedEvent)
     changes.push({ changeType: postponed ? 'postponed' : 'rescheduled', field: 'endsAt', from: prev.endsAt, to: next.endsAt });
   }
   if (prev.title !== next.title) changes.push({ changeType: 'rescheduled', field: 'title', from: prev.title, to: next.title });
+  if ((prev.kind ?? '') !== next.kind) {
+    changes.push({ changeType: 'kind_migrated', field: 'kind', from: prev.kind ?? null, to: next.kind });
+  }
+  if (prev.startsConfidence !== next.startsConfidence) {
+    changes.push({ changeType: 'confidence_changed', field: 'startsConfidence', from: prev.startsConfidence, to: next.startsConfidence });
+  }
   if (prev.endsConfidence !== next.endsConfidence) {
     changes.push({ changeType: 'confidence_changed', field: 'endsConfidence', from: prev.endsConfidence, to: next.endsConfidence });
   }

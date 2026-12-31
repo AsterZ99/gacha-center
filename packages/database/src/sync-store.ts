@@ -42,6 +42,8 @@ interface EventRowDb {
   title_norm: string | null;
   starts_at: Date | null;
   ends_at: Date | null;
+  starts_confidence: string | null;
+  ends_confidence: string | null;
   category: string | null;
   source_key: string | null;
   source_namespace: string | null;
@@ -63,6 +65,8 @@ function mapExisting(row: EventRowDb): ExistingEvent {
     titleNorm: row.title_norm ?? undefined,
     startsAt: row.starts_at ? row.starts_at.getTime() : null,
     endsAt: row.ends_at ? row.ends_at.getTime() : null,
+    startsConfidence: (row.starts_confidence ?? 'unknown') as ExistingEvent['startsConfidence'],
+    endsConfidence: (row.ends_confidence ?? 'unknown') as ExistingEvent['endsConfidence'],
     category: row.category,
     sourceKey: row.source_key,
     sourceNamespace: row.source_namespace,
@@ -243,7 +247,8 @@ export class MariaDbSyncStore implements SyncStore {
 
   async loadExisting(gameServerId: string): Promise<ExistingEvent[]> {
     const [rows] = await this.conn.query(
-      `SELECT e.id, e.game_server_id, e.kind, e.title, e.title_norm, e.starts_at, e.ends_at, e.category,
+      `SELECT e.id, e.game_server_id, e.kind, e.title, e.title_norm, e.starts_at, e.ends_at,
+              e.starts_confidence, e.ends_confidence, e.category,
               s.source_key, e.source_namespace, e.source_notice_id, e.source_item_id,
               e.content_hash, e.status, e.needs_review, e.external_key, e.manual_override
          FROM events e
@@ -392,7 +397,7 @@ export class MariaDbSyncStore implements SyncStore {
   private async updateEvent(conn: Connection, id: number, event: PlannedEvent, at: number): Promise<boolean> {
     const externalKey = this.buildExternalKey(event);
     const [existingRows] = await conn.query(
-      `SELECT manual_override, starts_at, ends_at, starts_confidence, ends_confidence, status, review_version
+      `SELECT kind, manual_override, starts_at, ends_at, starts_confidence, ends_confidence, status, review_version
          FROM events WHERE id = ? FOR UPDATE`, [id],
     );
     const existing = (existingRows as Array<Record<string, unknown>>)[0];
@@ -419,14 +424,14 @@ export class MariaDbSyncStore implements SyncStore {
       const bump = existingStatus !== keptStatus;
       await conn.query(
         `UPDATE events
-            SET title = ?, title_norm = ?, subtitle = ?, category = ?, status = ?,
+            SET kind = ?, title = ?, title_norm = ?, subtitle = ?, category = ?, status = ?,
                 source_namespace = COALESCE(?, source_namespace),
                 source_notice_id = COALESCE(?, source_notice_id),
                 source_item_id = COALESCE(?, source_item_id),
                 needs_review = ?, source_trust = ?, last_seen_at = ?, updated_at = ?, is_stale = 0
                 ${bump ? ', review_version = review_version + 1' : ''}
           WHERE id = ?`,
-        [event.title, event.titleNorm, event.subtitle, event.category, keptStatus,
+        [event.kind, event.title, event.titleNorm, event.subtitle, event.category, keptStatus,
           event.sourceNamespace, event.noticeId, event.itemId,
           event.needsReview ? 1 : 0, event.sourceTrust, toUtcDate(at), toUtcDate(at), id],
       );
@@ -439,7 +444,8 @@ export class MariaDbSyncStore implements SyncStore {
     }
     // 正常更新：仅当审核依赖字段（开始/结束/分侧可信度/状态）变化时递增 review_version。
     const relevantChanged = existing != null && (
-      (existing.starts_at == null ? null : new Date(existing.starts_at as Date).getTime()) !== (event.startsAt ?? null)
+      String(existing.kind ?? '') !== event.kind
+      || (existing.starts_at == null ? null : new Date(existing.starts_at as Date).getTime()) !== (event.startsAt ?? null)
       || (existing.ends_at == null ? null : new Date(existing.ends_at as Date).getTime()) !== (event.endsAt ?? null)
       || String(existing.starts_confidence ?? 'unknown') !== event.startsConfidence
       || String(existing.ends_confidence ?? 'unknown') !== event.endsConfidence
@@ -447,7 +453,7 @@ export class MariaDbSyncStore implements SyncStore {
     );
     const bumpSql = relevantChanged ? ', review_version = review_version + 1' : '';
     const baseParams = [
-      event.title, event.titleNorm, event.subtitle, event.category,
+      event.kind, event.title, event.titleNorm, event.subtitle, event.category,
       event.startsAt == null ? null : toUtcDate(event.startsAt),
       event.endsAt == null ? null : toUtcDate(event.endsAt),
       event.startsConfidence, event.endsConfidence, event.status, event.rawTimeText,
@@ -459,7 +465,7 @@ export class MariaDbSyncStore implements SyncStore {
       // 刷新外部键到**当前窗口**：改期后释放旧键，避免历史键长期占用导致后续原窗口重现时无处落库。
       await conn.query(
         `UPDATE events
-            SET title = ?, title_norm = ?, subtitle = ?, category = ?, starts_at = ?, ends_at = ?,
+            SET kind = ?, title = ?, title_norm = ?, subtitle = ?, category = ?, starts_at = ?, ends_at = ?,
                 starts_confidence = ?, ends_confidence = ?, status = ?, raw_time_text = ?,
                 source_namespace = COALESCE(?, source_namespace),
                 source_notice_id = COALESCE(?, source_notice_id),
@@ -474,7 +480,7 @@ export class MariaDbSyncStore implements SyncStore {
       // 当前窗口键已被其它行占用（历史遗留）：保留原有键继续更新，后续同步仍可按窗口/稳定身份匹配。
       await conn.query(
         `UPDATE events
-            SET title = ?, title_norm = ?, subtitle = ?, category = ?, starts_at = ?, ends_at = ?,
+            SET kind = ?, title = ?, title_norm = ?, subtitle = ?, category = ?, starts_at = ?, ends_at = ?,
                 starts_confidence = ?, ends_confidence = ?, status = ?, raw_time_text = ?,
                 source_namespace = COALESCE(?, source_namespace),
                 source_notice_id = COALESCE(?, source_notice_id),
