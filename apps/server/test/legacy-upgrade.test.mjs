@@ -277,4 +277,180 @@ describe('存量升级与部分断源回归', () => {
     });
     assert.equal(row.title, '旧活动');
   });
+
+  it('星铁官方锚点三阶段：正常 → 暂时失败（down/stale，不新增）→ 恢复（复用原 ID，无残留待核对）', async () => {
+    const baseFetch = hsrFetch();
+    let officialDown = false;
+    const fetchImpl = (url) => {
+      if (officialDown && String(url).includes('getContentList')) return Promise.reject(new Error('official-down'));
+      return baseFetch(url);
+    };
+    const { runtime } = await buildPluginRuntime({ engine: realEngine, now: () => NOW_HSR, fetchImpl });
+    const entry = runtime.catalog.find((item) => item.gameServerId === 'hsr');
+    assert.ok(entry);
+    const { result } = await withSeededBackend({
+      entries: [entry],
+      now: NOW_HSR,
+      seed: async () => {},
+    }, async ({ backend: api }) => {
+      const store = api.createSyncStore();
+      const runOnce = () => syncAll({
+        engine: realEngine, store, entries: runtime.catalog.filter((item) => item.gameServerId === 'hsr'),
+        targetIds: ['hsr'], enabledSourceKeys: ['hsr:event'],
+        customEntries: runtime.customEntries, recordOverrides: runtime.recordOverrides,
+        now: () => NOW_HSR, prepareEntry: async () => {}, trigger: 'manual', log: () => {},
+      });
+      const r1 = await runOnce();
+      const rows1 = await api.listEvents({ gameServerIds: ['hsr'], includeNeedsReview: true, includeStale: true, limit: 100 });
+      officialDown = true;
+      const r2 = await runOnce();
+      const rows2 = await api.listEvents({ gameServerIds: ['hsr'], includeNeedsReview: true, includeStale: true, limit: 100 });
+      officialDown = false;
+      const r3 = await runOnce();
+      const rows3 = await api.listEvents({ gameServerIds: ['hsr'], includeNeedsReview: true, includeStale: true, limit: 100 });
+      return { result: { r1, r2, r3, rows1, rows2, rows3 } };
+    });
+    const { r1, r2, r3, rows1, rows2, rows3 } = result;
+    assert.equal(r1.status, 'ok');
+    assert.equal(rows1.length, 3);
+    const ids = rows1.map((row) => row.id).sort();
+    assert.equal(r2.counts.down, 1, '官方锚点失败必须显式 down');
+    assert.deepEqual(rows2.map((row) => row.id).sort(), ids, '失败轮不得新增待核对重复行');
+    assert.ok(rows2.every((row) => row.stale === true), '失败轮旧记录保留并标 stale');
+    assert.equal(r3.status, 'ok');
+    assert.deepEqual(rows3.map((row) => row.id).sort(), ids, '恢复后复用原事件 ID');
+    assert.ok(rows3.every((row) => row.stale === false && row.needsReview === false), '恢复后无残留待核对/stale');
+  });
+
+  it('跨年同名新活动：没有版本证据时不得合并进旧活动（保留旧行并新建新行）', async () => {
+    const wiki = '<p>2026/12/31 10:00~</p><p>2027/01/07 03:59</p><p>「年度庆典」</p><p>常规活动</p>';
+    const official = { data: { list: [
+      { sTitle: '4.8版本「来自胶卷的旅客」版本更新说明', sIntro: '', sContent: '■更新时间 2026/12/23 06:00开始，预计5个小时完成。' },
+    ] } };
+    const fetchImpl = (url) => {
+      const u = String(url);
+      if (u.includes('getContentList')) return Promise.resolve({ ok: true, json: async () => official });
+      if (u.includes('wiki.biligame.com/sr')) return Promise.resolve({ ok: true, json: async () => ({ parse: { text: wiki } }) });
+      throw new Error(`unexpected url ${u}`);
+    };
+    const { runtime } = await buildPluginRuntime({ engine: realEngine, now: () => NOW_HSR, fetchImpl });
+    const entry = runtime.catalog.find((item) => item.gameServerId === 'hsr');
+    assert.ok(entry);
+    let oldId;
+    const { rows } = await withSeededBackend({
+      entries: [entry],
+      now: NOW_HSR,
+      seed: async ({ db, sourceIds }) => {
+        oldId = insertEvent(db, {
+          gameServerId: 'hsr', kind: 'event', externalKey: 'legacy-annual', title: '年度庆典',
+          endsAt: T('2026-01-07T03:59:00+08:00'), startsConfidence: 'unknown', endsConfidence: 'exact',
+          needsReview: true, sourceId: sourceIds.get('hsr:event'), sourceTrust: 'community',
+          status: 'ended', rawTimeText: '2026-01-07 03:59',
+        });
+        const now = ISO(NOW_HSR);
+        db.prepare(`INSERT INTO event_progress (user_id, event_id, status, completed_at, note, updated_at)
+                    VALUES ('me', ?, 'completed', ?, 'old-annual', ?)`).run(oldId, now, now);
+      },
+    }, async ({ backend: api }) => {
+      const store = api.createSyncStore();
+      const report = await syncAll({
+        engine: realEngine, store, entries: runtime.catalog.filter((item) => item.gameServerId === 'hsr'),
+        targetIds: ['hsr'], enabledSourceKeys: ['hsr:event'],
+        customEntries: runtime.customEntries, recordOverrides: runtime.recordOverrides,
+        now: () => NOW_HSR, prepareEntry: async () => {}, trigger: 'manual', log: () => {},
+      });
+      assert.equal(report.status, 'ok');
+      return { rows: await api.listEvents({ gameServerIds: ['hsr'], includeNeedsReview: true, includeStale: true, limit: 100 }) };
+    });
+    assert.equal(rows.length, 2, '跨年同名新一期必须是独立事件');
+    const old = rows.find((row) => row.id === oldId);
+    const fresh = rows.find((row) => row.id !== oldId);
+    assert.ok(old && fresh);
+    assert.equal(old.startsAt, null, '旧行不得被新活动写入开始时间');
+    assert.equal(old.endsAt, T('2026-01-07T03:59:00+08:00'));
+    assert.equal(old.progress?.note, 'old-annual', '旧进度不得被新活动继承');
+    assert.equal(fresh.startsAt, T('2026-12-31T10:00:00+08:00'));
+    assert.equal(fresh.endsAt, T('2027-01-07T03:59:00+08:00'));
+    assert.equal(fresh.needsReview, false);
+  });
+
+  it('碧蓝同名长窗口与较短重叠窗口：都保留并进入身份核对', async () => {
+    const now = Date.parse('2026-12-25T12:00:00+08:00');
+    const posts = [
+      { id: '912', title: '2026维护公告（2026年12月24日10:00）', displayTime: '2026-12-24 10:00:00' },
+      { id: '911', title: '2026维护公告（2026年11月24日10:00）', displayTime: '2026-11-24 10:00:00' },
+    ];
+    const details = {
+      912: '司令部将于12月24日10:00~16:00进行改造建设。1.开启限时活动「世界巡游」，活动时间2026年12月24日00:00~2026年12月30日23:59；',
+      911: '司令部将于11月24日10:00~16:00进行改造建设。4.开启限时活动「世界巡游」，活动时间2026年12月1日00:00~2027年1月31日23:59；',
+    };
+    const fetchImpl = (url) => {
+      const u = String(url);
+      if (u.includes('news/list')) return Promise.resolve({ ok: true, json: async () => ({ code: 0, data: posts }) });
+      const id = u.split('/').pop();
+      return Promise.resolve({ ok: true, json: async () => ({ code: 0, data: { ...posts.find((p) => p.id === id), content: details[id] } }) });
+    };
+    const { runtime } = await buildPluginRuntime({ engine: realEngine, now: () => now, fetchImpl });
+    const entry = runtime.catalog.find((item) => item.gameServerId === 'hl');
+    assert.ok(entry);
+    const { rows } = await withSeededBackend({
+      entries: [entry],
+      now,
+      seed: async () => {},
+    }, async ({ backend: api }) => {
+      const store = api.createSyncStore();
+      await syncAll({
+        engine: realEngine, store, entries: runtime.catalog.filter((item) => item.gameServerId === 'hl'),
+        targetIds: ['hl'], enabledSourceKeys: ['hl:event'],
+        customEntries: runtime.customEntries, recordOverrides: runtime.recordOverrides,
+        now: () => now, prepareEntry: async () => {}, trigger: 'manual', log: () => {},
+      });
+      return { rows: await api.listEvents({ gameServerIds: ['hl'], includeNeedsReview: true, includeStale: true, limit: 100 }) };
+    });
+    assert.equal(rows.length, 2, '长档窗口与较短重叠窗口都必须保留，不能静默覆盖');
+    assert.ok(rows.every((row) => row.needsReview === true), '窗口重叠但起止不同应进入身份核对');
+    assert.deepEqual(rows.map((row) => row.endsAt).sort(), [
+      Date.parse('2026-12-30T23:59:00+08:00'),
+      Date.parse('2027-01-31T23:59:00+08:00'),
+    ]);
+  });
+
+  it('碧蓝缺少开始时刻（仅开始日期）仍保存排期并可物化结束提醒', async () => {
+    const now = Date.parse('2026-12-25T12:00:00+08:00');
+    const post = { id: '922', title: '2026维护公告（2026年12月24日10:00）', displayTime: '2026-12-24 10:00:00' };
+    const content = '司令部将于12月24日10:00~16:00进行改造建设。1.开启限时活动「仅日期开始」，活动时间2026年12月24日~2027年1月7日23:59；';
+    const fetchImpl = (url) => {
+      const u = String(url);
+      if (u.includes('news/list')) return Promise.resolve({ ok: true, json: async () => ({ code: 0, data: [post] }) });
+      return Promise.resolve({ ok: true, json: async () => ({ code: 0, data: { ...post, content } }) });
+    };
+    const { runtime } = await buildPluginRuntime({ engine: realEngine, now: () => now, fetchImpl });
+    const entry = runtime.catalog.find((item) => item.gameServerId === 'hl');
+    assert.ok(entry);
+    const { event, candidates } = await withSeededBackend({
+      entries: [entry],
+      now,
+      seed: async () => {},
+    }, async ({ backend: api }) => {
+      await api.ensureDefaultRules();
+      const store = api.createSyncStore();
+      await syncAll({
+        engine: realEngine, store, entries: runtime.catalog.filter((item) => item.gameServerId === 'hl'),
+        targetIds: ['hl'], enabledSourceKeys: ['hl:event'],
+        customEntries: runtime.customEntries, recordOverrides: runtime.recordOverrides,
+        now: () => now, prepareEntry: async () => {}, trigger: 'manual', log: () => {},
+      });
+      const rows = await api.listEvents({ gameServerIds: ['hl'], includeNeedsReview: true, includeStale: true, limit: 100 });
+      const row = rows.find((item) => item.title === '仅日期开始');
+      const input = await api.loadMaterializeInput({ userId: 'me', now });
+      return { event: row, candidates: materializeReminders({ ...input, now }) };
+    });
+    assert.ok(event);
+    assert.equal(event.startsAt, Date.parse('2026-12-24T00:00:00+08:00'));
+    assert.equal(event.startsConfidence, 'unknown');
+    assert.equal(event.endsAt, Date.parse('2027-01-07T23:59:00+08:00'));
+    assert.equal(event.endsConfidence, 'exact');
+    assert.equal(event.needsReview, false);
+    assert.ok(candidates.some((candidate) => candidate.targetType === 'event' && candidate.targetId === event.id && candidate.stageKey.startsWith('evt:end:')));
+  });
 });
