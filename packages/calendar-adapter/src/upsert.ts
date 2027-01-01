@@ -303,14 +303,17 @@ function sameMonthDayTime(a: number, b: number): boolean {
     && da.getUTCSeconds() === db.getUTCSeconds();
 }
 
-/** 旧窗口严格包含新窗口（例如长档活动 vs 较短重叠窗口）：不得用较短新窗覆盖已有长窗。 */
-function windowStrictlyContains(
-  existing: { startsAt?: number | null; endsAt?: number | null },
-  incoming: { startsAt?: number | null; endsAt?: number | null },
+/**
+ * 双向「长短窗口交叉包含」：一端开始更早且结束更晚（或反过来），两侧端点都不同。
+ * 这种无法确认是否同一期，两个方向都必须进入身份核对，不能自动继承旧进度。
+ */
+function windowsCrossContain(
+  a: { startsAt?: number | null; endsAt?: number | null },
+  b: { startsAt?: number | null; endsAt?: number | null },
 ): boolean {
-  if (existing.startsAt == null || existing.endsAt == null || incoming.startsAt == null || incoming.endsAt == null) return false;
-  return existing.startsAt <= incoming.startsAt && existing.endsAt >= incoming.endsAt
-    && (existing.startsAt < incoming.startsAt || existing.endsAt > incoming.endsAt);
+  if (a.startsAt == null || a.endsAt == null || b.startsAt == null || b.endsAt == null) return false;
+  return (a.startsAt < b.startsAt && a.endsAt > b.endsAt)
+    || (b.startsAt < a.startsAt && b.endsAt > a.endsAt);
 }
 
 /** 原始时间文本里的版本标签（如「4.8版本更新后」）；只有两侧一致时才允许纠正旧解析器缺失的年份。 */
@@ -521,14 +524,20 @@ export function planUpsert(
   const exactWindowHits = !timeMissing
     ? sameTitle.filter((e) => e.startsAt === row.startsAt && e.endsAt === row.endsAt)
     : [];
-  const containedHits = overlapping.filter((e) => windowStrictlyContains(e, row));
+  // 同窗口存在重复存量行时：优先沿用已确认/人工覆盖的那一行（确定性选最低 ID），不再新建待核对。
+  const confirmedExactHits = exactWindowHits.filter((e) => e.needsReview === false || e.manualOverride === true);
+  const exactHit = confirmedExactHits.length > 0
+    ? (confirmedExactHits.find((e) => e.manualOverride === true)
+      ?? [...confirmedExactHits].sort((a, b) => a.id - b.id)[0])
+    : (exactWindowHits.length === 1 ? exactWindowHits[0] : null);
+  const containmentHits = overlapping.filter((e) => windowsCrossContain(e, row));
 
   // ② a. 唯一候选且窗口重叠 → 自动匹配（改期/时间补录），**保留旧身份的 ID 字段**
-  //     - 精确同窗口（含人工确认过的行）优先于批次重叠歧义：相同采集结果不得撤销已有确认；
-  //     - 非精确匹配仍要求 batchAmbiguous=false，且不得用较短新窗口覆盖严格包含它的旧长窗口。
-  const autoHit = !timeMissing && exactWindowHits.length === 1
-    ? exactWindowHits[0]
-    : (!timeMissing && !batchAmbiguous && overlapping.length === 1 && containedHits.length === 0 ? overlapping[0] : null);
+  //     - 精确同窗口（含人工确认过的行/重复存量行中的已确认行）优先于批次重叠歧义；
+  //     - 非精确匹配仍要求 batchAmbiguous=false，且两个方向的长短窗口交叉包含都进入核对。
+  const autoHit = !timeMissing && exactHit
+    ? exactHit
+    : (!timeMissing && !batchAmbiguous && overlapping.length === 1 && containmentHits.length === 0 ? overlapping[0] : null);
   if (autoHit) {
     const hit = autoHit;
     if (sameContent(hit, row) && hit.status === row.status) {
@@ -578,7 +587,7 @@ export function planUpsert(
   const ambiguous = timeMissing                                  // 时间缺失：无法建立身份（ADR-004 ③）
     || overlapping.length > 1
     || batchAmbiguous
-    || containedHits.length > 0
+    || containmentHits.length > 0
     || (overlapping.length === 0 && stillActiveSameTitle)
     || (!sourceComparable && titleOnly.length > 0);   // 来源缺失：无法核对身份 → 待核对
   return {

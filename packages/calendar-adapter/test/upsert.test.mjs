@@ -606,6 +606,46 @@ describe('置信度变化与存量事件受控对账', () => {
     assert.notEqual(plan.targetId, 801);
   });
 
+  test('长短窗口交叉包含反向同样进入核对：已有短窗口不得被单独出现的长期活动继承', () => {
+    const now = D('2026-12-25T12:00:00+08:00');
+    const shortRow = {
+      id: 802, gameServerId: 'hl', kind: 'event', title: '世界巡游',
+      titleNorm: normalizeTitle('世界巡游'), startsAt: D('2026-12-24T00:00:00+08:00'),
+      endsAt: D('2027-01-08T23:59:00+08:00'), startsConfidence: 'exact', endsConfidence: 'exact',
+      sourceKey: 'hl:event', contentHash: 'short-hash', status: 'active', needsReview: false,
+    };
+    const longIncoming = {
+      gameServerId: 'hl', kind: 'event', title: '世界巡游', sourceKey: 'hl:event',
+      startsAt: D('2026-12-01T00:00:00+08:00'), endsAt: D('2027-01-31T23:59:00+08:00'),
+      startsConfidence: 'exact', endsConfidence: 'exact',
+    };
+    const plan = planUpsert([shortRow], longIncoming, { now });
+    assert.equal(plan.action, 'create', '双向长短窗口不一致时都不能自动认领旧事件');
+    assert.equal(plan.event.needsReview, true);
+    assert.notEqual(plan.targetId, 802);
+  });
+
+  test('同窗口两条存量重复行：优先复用已人工确认的一行，不再新建待核对', () => {
+    const now = D('2026-12-25T12:00:00+08:00');
+    const incoming = {
+      gameServerId: 'hl', kind: 'event', title: '重复活动', sourceKey: 'hl:event',
+      startsAt: D('2026-12-24T00:00:00+08:00'), endsAt: D('2027-01-08T23:59:00+08:00'),
+      startsConfidence: 'exact', endsConfidence: 'exact', rawTimeText: '2026-12-24 ~ 2027-01-08',
+    };
+    const base = {
+      gameServerId: 'hl', kind: 'event', title: '重复活动', titleNorm: normalizeTitle('重复活动'),
+      startsAt: D('2026-12-24T00:00:00+08:00'), endsAt: D('2027-01-08T23:59:00+08:00'),
+      startsConfidence: 'exact', endsConfidence: 'exact', sourceKey: 'hl:event',
+      contentHash: contentHashOf(incoming), status: 'active',
+    };
+    const confirmedRow = { ...base, id: 901, needsReview: false, manualOverride: true };
+    const pendingRow = { ...base, id: 902, needsReview: true, manualOverride: false };
+    const plan = planUpsert([confirmedRow, pendingRow], incoming, { now });
+    assert.equal(plan.action, 'update');
+    assert.equal(plan.targetId, 901, '必须复用已确认记录，不能新建待核对');
+    assert.equal(plan.event.needsReview, false);
+  });
+
   test('存量候选不唯一 → 不自动认领，继续新建待核对', () => {
     const existing = [
       legacyRow({ id: 401 }),
