@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openAppBackend, sqlite } from '@gacha-center/database';
 import {
-  createCoreEngine, materializeReminders, normalizeTitle, syncAll,
+  createCoreEngine, createNodeTransport, materializeReminders, normalizeTitle, syncAll,
 } from '@gacha-center/calendar-adapter';
 import { buildPluginRuntime } from '../src/plugin-runtime.ts';
 
@@ -134,9 +134,9 @@ describe('存量升级与部分断源回归', () => {
           }),
           theater: insertEvent(db, {
             gameServerId: 'hsr', kind: 'event', externalKey: 'legacy-theater', title: '「剧场版绒绒号：欢闹厨房」',
-            startsAt: T('2026-11-11T04:00:00+08:00'), endsAt: T('2026-12-23T03:59:00+08:00'),
-            startsConfidence: 'exact', endsConfidence: 'exact', sourceId: src, sourceTrust: 'community',
-            status: 'ended', rawTimeText: '11-11 04:00 ~ 12-23 03:59',
+            endsAt: T('2026-12-23T03:59:00+08:00'), startsConfidence: 'unknown', endsConfidence: 'exact',
+            sourceId: src, sourceTrust: 'community', needsReview: true, status: 'ended',
+            rawTimeText: '4.7版本更新后 ~ 12-23 03:59',
           }),
         };
         const now = ISO(NOW_HSR);
@@ -174,6 +174,7 @@ describe('存量升级与部分断源回归', () => {
     const theater = byTitle.get('「剧场版绒绒号：欢闹厨房」');
     assert.equal(theater.id, seededIds.theater);
     assert.equal(theater.kind, 'version', '旧 event 行按唯一窗口迁移为 version');
+    assert.equal(theater.startsAt, T('2026-11-11T11:00:00+08:00'), '缺开始时间与类型迁移同时发生时补齐时间');
     assert.equal(theater.needsReview, false);
     void registry;
   });
@@ -415,6 +416,76 @@ describe('存量升级与部分断源回归', () => {
     ]);
   });
 
+  it('人工确认后连续两轮同步保持确认：不重新标记待核对、不新增重复行', async () => {
+    const now = Date.parse('2026-12-25T12:00:00+08:00');
+    const posts = [
+      { id: '932', title: '2026维护公告（2026年12月24日10:00）', displayTime: '2026-12-24 10:00:00' },
+      { id: '931', title: '2026维护公告（2026年11月24日10:00）', displayTime: '2026-11-24 10:00:00' },
+    ];
+    const details = {
+      932: '司令部将于12月24日10:00~16:00进行改造建设。1.开启限时活动「世界巡游」，活动时间2026年12月24日00:00~2026年12月30日23:59；',
+      931: '司令部将于11月24日10:00~16:00进行改造建设。4.开启限时活动「世界巡游」，活动时间2026年12月1日00:00~2027年1月31日23:59；',
+    };
+    const fetchImpl = (url) => {
+      const u = String(url);
+      if (u.includes('news/list')) return Promise.resolve({ ok: true, json: async () => ({ code: 0, data: posts }) });
+      const id = u.split('/').pop();
+      return Promise.resolve({ ok: true, json: async () => ({ code: 0, data: { ...posts.find((p) => p.id === id), content: details[id] } }) });
+    };
+    const { runtime } = await buildPluginRuntime({ engine: realEngine, now: () => now, fetchImpl });
+    const entry = runtime.catalog.find((item) => item.gameServerId === 'hl');
+    assert.ok(entry);
+    const { result } = await withSeededBackend({
+      entries: [entry],
+      now,
+      seed: async () => {},
+    }, async ({ backend: api }) => {
+      const store = api.createSyncStore();
+      const runOnce = () => syncAll({
+        engine: realEngine, store, entries: runtime.catalog.filter((item) => item.gameServerId === 'hl'),
+        targetIds: ['hl'], enabledSourceKeys: ['hl:event'],
+        customEntries: runtime.customEntries, recordOverrides: runtime.recordOverrides,
+        now: () => now, prepareEntry: async () => {}, trigger: 'manual', log: () => {},
+      });
+      const list = () => api.listEvents({ gameServerIds: ['hl'], includeNeedsReview: true, includeStale: true, limit: 100 });
+      await runOnce();
+      const rows1 = await list();
+      assert.equal(rows1.length, 2);
+      const longRow = rows1.find((row) => row.endsAt === Date.parse('2027-01-31T23:59:00+08:00'));
+      assert.ok(longRow);
+      const cand = await api.createEventCandidate({
+        gameServerId: 'hl', kind: 'event', title: longRow.title, subtitle: longRow.subtitle,
+        startsAt: longRow.startsAt, endsAt: longRow.endsAt,
+        startsConfidence: longRow.startsConfidence, endsConfidence: longRow.endsConfidence,
+        sourceUrl: 'https://example.test/hl-event', sourceLabel: '官网公告', sourceTrust: 'official',
+        evidence: 'manual identity confirm', sourceKey: 'hl:event',
+        sourceNamespace: null, sourceNoticeId: null, sourceItemId: null,
+        targetEventId: longRow.id, createdByClient: 'test',
+      });
+      const confirmed = await api.reviewEventCandidate({
+        id: cand.row.id, action: 'confirm', reviewer: 'ops', note: '确认身份', now,
+        expectedTargetVersion: 1,
+      });
+      assert.equal(confirmed.kind, 'ok');
+      const afterConfirm = await list();
+      await runOnce();
+      const afterSync2 = await list();
+      await runOnce();
+      const afterSync3 = await list();
+      return { result: { longId: longRow.id, rows1, afterConfirm, afterSync2, afterSync3 } };
+    });
+    const { longId, rows1, afterConfirm, afterSync2, afterSync3 } = result;
+    const ids = rows1.map((row) => row.id).sort();
+    for (const [label, rows] of [['confirm', afterConfirm], ['sync2', afterSync2], ['sync3', afterSync3]]) {
+      assert.equal(rows.length, 2, `${label}: 行数不得增加`);
+      assert.deepEqual(rows.map((row) => row.id).sort(), ids, `${label}: 事件 ID 不得变化`);
+      const long = rows.find((row) => row.id === longId);
+      assert.equal(long.needsReview, false, `${label}: 人工确认结果必须持续有效`);
+      const short = rows.find((row) => row.id !== longId);
+      assert.equal(short.needsReview, true, `${label}: 未确认的歧义窗口仍保留待核对`);
+    }
+  });
+
   it('碧蓝缺少开始时刻（仅开始日期）仍保存排期并可物化结束提醒', async () => {
     const now = Date.parse('2026-12-25T12:00:00+08:00');
     const post = { id: '922', title: '2026维护公告（2026年12月24日10:00）', displayTime: '2026-12-24 10:00:00' };
@@ -452,5 +523,52 @@ describe('存量升级与部分断源回归', () => {
     assert.equal(event.endsConfidence, 'exact');
     assert.equal(event.needsReview, false);
     assert.ok(candidates.some((candidate) => candidate.targetType === 'event' && candidate.targetId === event.id && candidate.stageKey.startsWith('evt:end:')));
+  });
+
+  it('生产 transport 接线：历史公告 404（TransportError http_404）可跳过，当前侧仍 ok', async () => {
+    const now = Date.parse('2026-12-31T14:00:00+08:00');
+    const posts = [
+      { id: '952', title: '2026维护公告（2026年12月24日10:00）', displayTime: '2026-12-24 10:00:00' },
+      { id: '951', title: '2026维护公告（2026年12月16日10:00）', displayTime: '2026-12-16 10:00:00' },
+    ];
+    const jsonResponse = (value) => new Response(JSON.stringify(value), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+    const transport = createNodeTransport({
+      fetchImpl: async (url) => {
+        const u = String(url);
+        if (u.includes('news/list')) return jsonResponse({ code: 0, data: posts });
+        if (u.endsWith('/952')) {
+          return jsonResponse({ code: 0, data: { ...posts[0], content: '司令部将于12月24日10:00~16:00进行改造建设。1.开启限时活动「新活动」，活动时间2026年12月24日维护后~2027年1月7日维护；' } });
+        }
+        return new Response('not found', { status: 404 });
+      },
+      maxAttempts: 1,
+      backoffMs: [],
+      timeoutMs: 5_000,
+      entryBudgetMs: 15_000,
+      now: () => now,
+    });
+    const { runtime } = await buildPluginRuntime({ engine: realEngine, now: () => now, transport });
+    const entry = runtime.catalog.find((item) => item.gameServerId === 'hl');
+    assert.ok(entry);
+    const { report, rows } = await withSeededBackend({
+      entries: [entry],
+      now,
+      seed: async () => {},
+    }, async ({ backend: api }) => {
+      const store = api.createSyncStore();
+      const report = await syncAll({
+        engine: realEngine, store, entries: runtime.catalog.filter((item) => item.gameServerId === 'hl'),
+        targetIds: ['hl'], enabledSourceKeys: ['hl:event'], transport,
+        customEntries: runtime.customEntries, recordOverrides: runtime.recordOverrides,
+        now: () => now, prepareEntry: async () => {}, trigger: 'manual', log: () => {},
+      });
+      return { report, rows: await api.listEvents({ gameServerIds: ['hl'], includeNeedsReview: true, includeStale: true, limit: 100 }) };
+    });
+    assert.equal(report.status, 'ok', '非最新历史公告 404 经生产 transport 也不得让整侧 down');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].title, '新活动');
+    assert.equal(rows[0].stale, false);
   });
 });
