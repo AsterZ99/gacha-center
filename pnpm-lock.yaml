@@ -51,8 +51,8 @@ importers:
         specifier: file:../../vendor/official-plugins/gacha-center-plugin-arknights-0.1.0-phase1.tgz
         version: file:vendor/official-plugins/gacha-center-plugin-arknights-0.1.0-phase1.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)
       '@gacha-center/plugin-azur-lane':
-        specifier: file:../../vendor/official-plugins/gacha-center-plugin-azur-lane-0.1.0-phase1e.tgz
-        version: file:vendor/official-plugins/gacha-center-plugin-azur-lane-0.1.0-phase1e.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)
+        specifier: file:../../vendor/official-plugins/gacha-center-plugin-azur-lane-0.1.0-phase1g.tgz
+        version: file:vendor/official-plugins/gacha-center-plugin-azur-lane-0.1.0-phase1g.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)
       '@gacha-center/plugin-ba':
         specifier: file:../../vendor/official-plugins/gacha-center-plugin-ba-0.1.0-phase1.tgz
         version: file:vendor/official-plugins/gacha-center-plugin-ba-0.1.0-phase1.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)
@@ -117,8 +117,8 @@ importers:
         specifier: file:../../vendor/official-plugins/gacha-center-plugin-hlr-0.1.0-phase1.tgz
         version: file:vendor/official-plugins/gacha-center-plugin-hlr-0.1.0-phase1.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)
       '@gacha-center/plugin-hsr':
-        specifier: file:../../vendor/official-plugins/gacha-center-plugin-hsr-0.1.0-phase1e.tgz
-        version: file:vendor/official-plugins/gacha-center-plugin-hsr-0.1.0-phase1e.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)
+        specifier: file:../../vendor/official-plugins/gacha-center-plugin-hsr-0.1.0-phase1f.tgz
+        version: file:vendor/official-plugins/gacha-center-plugin-hsr-0.1.0-phase1f.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)
       '@gacha-center/plugin-kancolle':
         specifier: file:../../vendor/official-plugins/gacha-center-plugin-kancolle-0.1.0-phase1.tgz
         version: file:vendor/official-plugins/gacha-center-plugin-kancolle-0.1.0-phase1.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)
@@ -867,9 +867,9 @@ packages:
     peerDependencies:
       '@gacha-center/plugin-sdk': 0.1.0-phase1
 
-  '@gacha-center/plugin-azur-lane@file:vendor/official-plugins/gacha-center-plugin-azur-lane-0.1.0-phase1e.tgz':
-    resolution: {integrity: sha512-KgAO0cvjhJUxZzr20FvWEynJGj/hNwcxWrNOwR8ahqXp2y7Ys2TzTSXojX1cCRiVXgTDzHK32sxPXE4mDBRytQ==, tarball: file:vendor/official-plugins/gacha-center-plugin-azur-lane-0.1.0-phase1e.tgz}
-    version: 0.1.0-phase1e
+  '@gacha-center/plugin-azur-lane@file:vendor/official-plugins/gacha-center-plugin-azur-lane-0.1.0-phase1g.tgz':
+    resolution: {integrity: sha512-htbeQNLVT3YLZKDfbDBJGBW5MhIsK/+hmqg/dt31F+MxZ80lz9Ry5e4FDwo6sOlQYNm7+5ixyh1Uhgx5t0Wm8Q==, tarball: file:vendor/official-plugins/gacha-center-plugin-azur-lane-0.1.0-phase1g.tgz}
+    version: 0.1.0-phase1g
     peerDependencies:
       '@gacha-center/plugin-sdk': 0.1.0-phase1
 
@@ -999,9 +999,9 @@ packages:
     peerDependencies:
       '@gacha-center/plugin-sdk': 0.1.0-phase1
 
-  '@gacha-center/plugin-hsr@file:vendor/official-plugins/gacha-center-plugin-hsr-0.1.0-phase1e.tgz':
-    resolution: {integrity: sha512-KW22MDMp2FLGe8B4QLQ/xLv6jW6qK4OblhYT/YCEVqVNb0o0gYs+4+dgIvZSGU9ADBvd8LJF1VyNWyMvlq6IHA==, tarball: file:vendor/official-plugins/gacha-center-plugin-hsr-0.1.0-phase1e.tgz}
-    version: 0.1.0-phase1e
+  '@gacha-center/plugin-hsr@file:vendor/official-plugins/gacha-center-plugin-hsr-0.1.0-phase1f.tgz':
+    resolution: {integrity: sha512-ANM/Ajwi6i2f3SPKxXnWmM8zdDN/BTOzPGQwGx3AFnDcmo8t2X2Oe+cDIZImuEfyMRivDwMvgMsPInyiCdpe+A==, tarball: file:vendor/official-plugins/gacha-center-plugin-hsr-0.1.0-phase1f.tgz}
+    version: 0.1.0-phase1f
     peerDependencies:
       '@gacha-center/plugin-sdk': 0.1.0-phase1
 
@@ -2930,7 +2930,7 @@ snapshots:
     dependencies:
       '@gacha-center/plugin-sdk': link:packages/plugin-sdk
 
-  '@gacha-center/plugin-azur-lane@file:vendor/official-plugins/gacha-center-plugin-azur-lane-0.1.0-phase1e.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)':
+  '@gacha-center/plugin-azur-lane@file:vendor/official-plugins/gacha-center-plugin-azur-lane-0.1.0-phase1g.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)':
     dependencies:
       '@gacha-center/plugin-sdk': link:packages/plugin-sdk
 
@@ -3018,7 +3018,7 @@ snapshots:
     dependencies:
       '@gacha-center/plugin-sdk': link:packages/plugin-sdk
 
-  '@gacha-center/plugin-hsr@file:vendor/official-plugins/gacha-center-plugin-hsr-0.1.0-phase1e.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)':
+  '@gacha-center/plugin-hsr@file:vendor/official-plugins/gacha-center-plugin-hsr-0.1.0-phase1f.tgz(@gacha-center/plugin-sdk@packages+plugin-sdk)':
     dependencies:
       '@gacha-center/plugin-sdk': link:packages/plugin-sdk
 
