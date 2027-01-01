@@ -429,6 +429,7 @@ describe('置信度变化与存量事件受控对账', () => {
     gameServerId: 'hsr', kind: 'event', title: '「巡星之礼」第二十八期',
     startsAt: D('2026-12-23T11:00:00+08:00'), endsAt: D('2027-02-01T03:59:00+08:00'),
     startsConfidence: 'inferred', endsConfidence: 'exact', sourceKey: 'hsr:event',
+    rawTimeText: '4.8版本更新后~ / 2027/02/01 03:59',
     ...overrides,
   });
   const legacyRow = (overrides = {}) => ({
@@ -436,6 +437,7 @@ describe('置信度变化与存量事件受控对账', () => {
     titleNorm: normalizeTitle('「巡星之礼」第二十八期'),
     startsAt: null, endsAt: D('2027-02-01T03:59:00+08:00'),
     startsConfidence: 'unknown', endsConfidence: 'exact', category: '活动',
+    rawTimeText: '4.8版本更新后 ~ 02-01 03:59',
     sourceKey: 'hsr:event', contentHash: 'legacy-hash', status: 'active',
     needsReview: true, stableId: null, ...overrides,
   });
@@ -497,15 +499,71 @@ describe('置信度变化与存量事件受控对账', () => {
       titleNorm: normalizeTitle('「剧场版绒绒号：欢闹厨房」'),
       startsAt: D('2026-11-11T04:00:00+08:00'), endsAt: D('2026-12-23T03:59:00+08:00'),
       startsConfidence: 'exact', status: 'ended', needsReview: false,
+      rawTimeText: '4.7版本更新后 ~ 12-23 03:59',
     });
     const plan = planUpsert([old], hsrIncoming({
       kind: 'version', title: '「剧场版绒绒号：欢闹厨房」', category: '版本活动',
       startsAt: D('2026-11-11T11:00:00+08:00'), endsAt: D('2026-12-23T03:59:00+08:00'),
+      rawTimeText: '4.7版本更新后~ / 2026/12/23 03:59',
     }), { now: NOW_HSR });
     assert.equal(plan.action, 'update');
     assert.equal(plan.targetId, 16);
     assert.equal(plan.event.kind, 'version');
     assert.ok(plan.changes.some((c) => c.changeType === 'kind_migrated' && c.field === 'kind'));
+  });
+
+  test('类型迁移必须显式保留原有待核对：不得无条件转正', () => {
+    const old = legacyRow({
+      id: 17, kind: 'event', title: '「剧场版绒绒号：欢闹厨房」',
+      titleNorm: normalizeTitle('「剧场版绒绒号：欢闹厨房」'),
+      startsAt: D('2026-11-11T04:00:00+08:00'), endsAt: D('2026-12-23T03:59:00+08:00'),
+      startsConfidence: 'exact', status: 'ended', needsReview: true,
+      rawTimeText: '4.7版本更新后 ~ 12-23 03:59',
+    });
+    const plan = planUpsert([old], hsrIncoming({
+      kind: 'version', title: '「剧场版绒绒号：欢闹厨房」', category: '版本活动',
+      startsAt: D('2026-11-11T11:00:00+08:00'), endsAt: D('2026-12-23T03:59:00+08:00'),
+      rawTimeText: '4.7版本更新后~ / 2026/12/23 03:59',
+    }), { now: NOW_HSR });
+    assert.equal(plan.action, 'update');
+    assert.equal(plan.targetId, 17);
+    assert.equal(plan.event.kind, 'version');
+    assert.equal(plan.event.needsReview, true, '类型迁移不得清除原身份歧义');
+    assert.ok(!plan.changes.some((c) => c.changeType === 'review_resolved'));
+  });
+
+  test('跨年同名新一期无版本证据：不得按“月日时分秒相同”合并进旧活动', () => {
+    const old = legacyRow({
+      id: 700, title: '年度庆典', titleNorm: normalizeTitle('年度庆典'),
+      endsAt: D('2026-01-07T03:59:00+08:00'), rawTimeText: '2026-01-07 03:59', status: 'ended',
+    });
+    const incoming = {
+      gameServerId: 'hsr', kind: 'event', title: '年度庆典',
+      startsAt: D('2026-12-31T10:00:00+08:00'), endsAt: D('2027-01-07T03:59:00+08:00'),
+      startsConfidence: 'exact', endsConfidence: 'exact', sourceKey: 'hsr:event',
+      rawTimeText: '2026-12-31 10:00 ~ 2027-01-07 03:59',
+    };
+    const plan = planUpsert([old], incoming, { now: D('2026-12-31T14:00:00+08:00') });
+    assert.equal(plan.action, 'create', '跨年同名新活动必须是新事件');
+    assert.notEqual(plan.targetId, 700);
+    assert.equal(plan.event.needsReview, false);
+  });
+
+  test('同批同源同名但重叠且起止不同 → 两期都进入身份核对', () => {
+    const now = D('2026-12-31T14:00:00+08:00');
+    const long = {
+      gameServerId: 'hl', kind: 'event', title: '世界巡游', sourceKey: 'hl:event',
+      startsAt: D('2026-12-01T00:00:00+08:00'), endsAt: D('2027-01-31T23:59:00+08:00'),
+    };
+    const short = {
+      gameServerId: 'hl', kind: 'event', title: '世界巡游', sourceKey: 'hl:event',
+      startsAt: D('2026-12-24T00:00:00+08:00'), endsAt: D('2026-12-30T23:59:00+08:00'),
+    };
+    for (const incoming of [long, short]) {
+      const plan = planUpsert([], incoming, { now, batch: [long, short] });
+      assert.equal(plan.action, 'create');
+      assert.equal(plan.event.needsReview, true, '窗口重叠但关系不明确，必须保留审核机制');
+    }
   });
 
   test('存量候选不唯一 → 不自动认领，继续新建待核对', () => {

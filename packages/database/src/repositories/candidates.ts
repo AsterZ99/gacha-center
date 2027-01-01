@@ -81,6 +81,13 @@ const toMs = (v: Date | null): number | null => (v ? v.getTime() : null);
 const titleNorm = (title: string): string => title.trim().normalize('NFKC').toLowerCase();
 const iso = (ms: number | null) => (ms == null ? '' : new Date(ms).toISOString());
 
+/** 事件类型从旧 core `event` 迁移到新解析器 `version`（或反向）后，既有候选仍应可确认到原事件。 */
+function compatibleTargetKind(candidateKind: string, targetKind: string): boolean {
+  if (candidateKind === targetKind) return true;
+  return (candidateKind === 'event' && targetKind === 'version')
+    || (candidateKind === 'version' && targetKind === 'event');
+}
+
 /** 旧版指纹（不含 targetEventId）：仅用于升级期识别/迁移既有候选。 */
 export function legacyCandidateContentHash(input: Pick<CandidateInput,
   'gameServerId' | 'kind' | 'title' | 'startsAt' | 'endsAt' | 'sourceUrl'>): string {
@@ -469,7 +476,7 @@ export async function reviewEventCandidate(
     if (input.expectedTargetVersion != null && Number(input.expectedTargetVersion) !== currentVersion) {
       return { kind: 'target_changed', currentUpdatedAt: currentVersion };
     }
-    if (String(e.game_server_id) !== String(c.game_server_id) || String(e.kind) !== String(c.kind)) {
+    if (String(e.game_server_id) !== String(c.game_server_id) || !compatibleTargetKind(String(c.kind), String(e.kind))) {
       return { kind: 'target_mismatch' };
     }
 

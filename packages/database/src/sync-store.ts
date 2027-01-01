@@ -44,6 +44,7 @@ interface EventRowDb {
   ends_at: Date | null;
   starts_confidence: string | null;
   ends_confidence: string | null;
+  raw_time_text: string | null;
   category: string | null;
   source_key: string | null;
   source_namespace: string | null;
@@ -67,6 +68,7 @@ function mapExisting(row: EventRowDb): ExistingEvent {
     endsAt: row.ends_at ? row.ends_at.getTime() : null,
     startsConfidence: (row.starts_confidence ?? 'unknown') as ExistingEvent['startsConfidence'],
     endsConfidence: (row.ends_confidence ?? 'unknown') as ExistingEvent['endsConfidence'],
+    rawTimeText: row.raw_time_text,
     category: row.category,
     sourceKey: row.source_key,
     sourceNamespace: row.source_namespace,
@@ -248,7 +250,7 @@ export class MariaDbSyncStore implements SyncStore {
   async loadExisting(gameServerId: string): Promise<ExistingEvent[]> {
     const [rows] = await this.conn.query(
       `SELECT e.id, e.game_server_id, e.kind, e.title, e.title_norm, e.starts_at, e.ends_at,
-              e.starts_confidence, e.ends_confidence, e.category,
+              e.starts_confidence, e.ends_confidence, e.raw_time_text, e.category,
               s.source_key, e.source_namespace, e.source_notice_id, e.source_item_id,
               e.content_hash, e.status, e.needs_review, e.external_key, e.manual_override
          FROM events e

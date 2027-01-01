@@ -41,6 +41,13 @@ const titleNorm = (title: string): string => title.trim().normalize('NFKC').toLo
 const iso = (ms: number | null) => (ms == null ? '' : new Date(ms).toISOString());
 const toIsoOrNull = (ms: number | null): string | null => (ms == null ? null : toIso(ms));
 
+/** 事件类型从旧 core `event` 迁移到新解析器 `version`（或反向）后，既有候选仍应可确认到原事件。 */
+function compatibleTargetKind(candidateKind: string, targetKind: string): boolean {
+  if (candidateKind === targetKind) return true;
+  return (candidateKind === 'event' && targetKind === 'version')
+    || (candidateKind === 'version' && targetKind === 'event');
+}
+
 /** SQLite 唯一约束冲突（UNIQUE / PRIMARY KEY）。node:sqlite 用 message + errcode 表达。 */
 function isUniqueViolation(e: unknown): boolean {
   const err = e as { errcode?: number; message?: string };
@@ -461,7 +468,7 @@ export async function reviewEventCandidate(
     if (Number(input.expectedTargetVersion) !== currentVersion) {
       return { kind: 'target_changed', currentUpdatedAt: currentVersion };
     }
-    if (String(e.game_server_id) !== String(c.game_server_id) || String(e.kind) !== String(c.kind)) {
+    if (String(e.game_server_id) !== String(c.game_server_id) || !compatibleTargetKind(String(c.kind), String(e.kind))) {
       return { kind: 'target_mismatch' };
     }
 

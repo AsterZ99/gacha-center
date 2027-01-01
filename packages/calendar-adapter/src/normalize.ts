@@ -126,7 +126,7 @@ export function inferConfidenceFromRaw(raw: string | null | undefined, endpoint:
   const text = String(raw ?? '');
   // 兼容 core/自定义源的多种区间分隔符；未加空格的日期连字符（2026-12-17）不能被当成区间分隔。
   // `–`/`—` 无空格也要切；ASCII `-` 只在两侧有空格时切，避免拆开日期 2026-12-17。
-  const parts = text.split(/\s*(?:[~〜～]|至|[–—])\s*|\s+-\s+/);
+  const parts = text.split(/\s*(?:[~〜～]|至|[–—])\s*|\s+-\s*|\s*-\s+/);
   const segment = endpoint === 'start' ? (parts[0] ?? '') : (parts[parts.length - 1] ?? '');
   if (/版本更新后|维护结束后|维护后|更新后/.test(segment)) {
     return { confidence: 'inferred', rule: endpoint === 'start' ? 'after-maintenance-or-version-update' : 'after-maintenance' };

@@ -30,6 +30,13 @@ describe('蓝色星原公告解析', () => {
       assert.equal(inferConfidenceFromRaw(rawNoSpace, 'start', Date.parse('2026-12-17T00:00:00+08:00')).confidence, 'inferred');
       assert.equal(inferConfidenceFromRaw(rawNoSpace, 'end', Date.parse('2027-01-05T03:59:00+08:00')).confidence, 'exact', `无空格 ${sep} 也必须切分`);
     }
+    for (const rawOneSide of [
+      '2026年12月17日更新后- 2027年1月5日 03:59',
+      '2026年12月17日更新后 -2027年1月5日 03:59',
+    ]) {
+      assert.equal(inferConfidenceFromRaw(rawOneSide, 'start', Date.parse('2026-12-17T00:00:00+08:00')).confidence, 'inferred');
+      assert.equal(inferConfidenceFromRaw(rawOneSide, 'end', Date.parse('2027-01-05T03:59:00+08:00')).confidence, 'exact', 'ASCII 连字符仅一侧空格也必须切分');
+    }
   });
 
   it('去标签后保留日期文本，不把概率公示当活动', async () => {

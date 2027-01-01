@@ -221,6 +221,21 @@ describe('sqlite event candidates repo', () => {
     assert.equal(still.status, 'pending');
   });
 
+  it('目标事件 event→version 迁移后，既有 event 候选仍可确认（不再 target_mismatch）', async () => {
+    const { db, adb } = makeDb();
+    const eventId = insertEvent(db, { kind: 'event', title: '迁移活动', startsAt: BASE, endsAt: BASE + 2 * HOUR });
+    const cand = await createEventCandidate(adb, { ...input, targetEventId: eventId, title: '迁移活动' });
+    db.prepare("UPDATE events SET kind = 'version' WHERE id = ?").run(eventId);
+    const r = await reviewEventCandidate(adb, {
+      id: cand.row.id, action: 'confirm', reviewer: 'ops', note: '类型迁移后确认', now: BASE + HOUR, expectedTargetVersion: 1,
+    });
+    assert.equal(r.kind, 'ok');
+    assert.equal(r.event.id, eventId);
+    const row = db.prepare('SELECT kind, needs_review FROM events WHERE id = ?').get(eventId);
+    assert.equal(row.kind, 'version');
+    assert.equal(Number(row.needs_review), 0);
+  });
+
   it('新活动确认：稳定身份唯一 → 创建正式事件（needs_review=0）+ created 审计 + 候选 accepted', async () => {
     const { db, adb } = makeDb();
     const created = await createEventCandidate(adb, {

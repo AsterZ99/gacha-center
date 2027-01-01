@@ -142,6 +142,7 @@ export interface ExistingEvent {
   stableId?: string | null;
   startsConfidence?: Confidence;
   endsConfidence?: Confidence;
+  rawTimeText?: string | null;
   contentHash?: string;
   status?: EventStatus;
   needsReview?: boolean;
@@ -302,6 +303,27 @@ function sameMonthDayTime(a: number, b: number): boolean {
     && da.getUTCSeconds() === db.getUTCSeconds();
 }
 
+/** 原始时间文本里的版本标签（如「4.8版本更新后」）；只有两侧一致时才允许纠正旧解析器缺失的年份。 */
+function versionTagOf(raw: string | null | undefined): string | null {
+  const m = /(\d+\.\d+)\s*版本更新后/.exec(String(raw ?? ''));
+  return m ? m[1] : null;
+}
+
+/** 同批多个同源同名、窗口重叠但起止不同的条目：无法确认是否同一期 → 进入身份核对。 */
+function hasAmbiguousOverlapInBatch(row: PlannedEvent, batch: readonly IncomingEvent[], titleNorm: string): boolean {
+  if (row.stableId || row.startsAt == null || row.endsAt == null) return false;
+  return batch.some((other) => {
+    if (other.gameServerId !== row.gameServerId || other.kind !== row.kind) return false;
+    if ((other.sourceKey ?? null) !== (row.sourceKey ?? null)) return false;
+    if (normalizeTitle(other.title) !== titleNorm) return false;
+    const os = other.startsAt ?? null;
+    const oe = other.endsAt ?? null;
+    // 完全相同窗口或同一开始时刻 = 同一期的重复/改期，不按“重叠歧义”处理。
+    if (os == null || oe == null || os === row.startsAt) return false;
+    return windowsOverlap(os, oe, row.startsAt, row.endsAt) === true;
+  });
+}
+
 // ───────────────────────────── 写入决策 ─────────────────────────────
 
 /**
@@ -420,6 +442,7 @@ export function planUpsert(
   //   · 旧行类型与新分类不同（旧 core `event` → 新解析器 `version`）；
   //   · 同来源 + 同标题 + 结束窗口一致（允许旧跨年错误：月日时分秒相同），且同批只有这一条 incoming。
   //   只有唯一候选才原位修复并保留事件 ID/个人进度；匹配不唯一则维持原审核/新建逻辑。
+  const batchAmbiguous = hasAmbiguousOverlapInBatch(row, batch, titleNorm);
   if (row.stableId == null && row.sourceKey != null && row.startsAt != null && row.endsAt != null) {
     const incomingFamily = batch.filter((candidate) => candidate.gameServerId === row.gameServerId
       && (candidate.sourceKey ?? null) === row.sourceKey
@@ -429,13 +452,19 @@ export function planUpsert(
       && (e.sourceKey ?? null) === row.sourceKey
       && normalizeTitle(e.title ?? '') === titleNorm
       && windowsOverlap(e.startsAt, e.endsAt, row.startsAt, row.endsAt) === true);
-    if (incomingFamily.length === 1 && !normalMatchExists) {
+    if (incomingFamily.length === 1 && !normalMatchExists && !batchAmbiguous) {
       const candidates = existing.filter((e) => {
         if (e.gameServerId !== row.gameServerId || e.stableId) return false;
         if ((e.sourceKey ?? null) !== row.sourceKey) return false;
         if (normalizeTitle(e.title ?? '') !== titleNorm) return false;
         if (e.endsAt == null) return false;
-        if (e.endsAt !== row.endsAt && !sameMonthDayTime(e.endsAt, row.endsAt!)) return false;
+        const endExact = e.endsAt === row.endsAt;
+        const versionEvidence = versionTagOf(e.rawTimeText) != null
+          && versionTagOf(e.rawTimeText) === versionTagOf(row.rawTimeText);
+        // 年份纠错只允许在两侧原始时间文本带同一版本标签（如 4.8版本更新后）时生效；
+        // 不能仅凭「月日时分秒相同」把跨年同名新一期合并进旧活动。
+        const endMatches = endExact || (versionEvidence && sameMonthDayTime(e.endsAt, row.endsAt!));
+        if (!endMatches) return false;
         const kindChanged = e.kind !== row.kind;
         const missingStartNeedsReview = e.startsAt == null && e.needsReview === true;
         if (!kindChanged && !missingStartNeedsReview) return false;
@@ -445,7 +474,12 @@ export function planUpsert(
       if (candidates.length === 1) {
         const legacy = candidates[0];
         const changes = diffOf(inflate(legacy, now), row);
-        if (legacy.needsReview) {
+        // 只有「原缺开始时间的待核对」在非类型迁移的场景下才自动转正；
+        // 类型迁移不无条件清除审核状态（原有身份歧义仍需人工核对）。
+        const clearReview = legacy.needsReview === true
+          && legacy.startsAt == null
+          && legacy.kind === row.kind;
+        if (clearReview) {
           changes.push({
             changeType: 'review_resolved', field: 'needsReview', from: true, to: false,
             note: '存量事件按唯一来源/标题/结束窗口对账，保留原事件 ID 与进度',
@@ -454,7 +488,7 @@ export function planUpsert(
         return {
           action: 'update',
           targetId: legacy.id,
-          event: { ...mergeIdentity(row, legacy), needsReview: false },
+          event: { ...mergeIdentity(row, legacy), needsReview: legacy.needsReview === true ? !clearReview : false },
           changes,
         };
       }
@@ -473,7 +507,7 @@ export function planUpsert(
   const timeMissing = row.startsAt == null || row.endsAt == null;
 
   // ② a. 唯一候选且窗口重叠 → 自动匹配（改期/时间补录），**保留旧身份的 ID 字段**
-  if (overlapping.length === 1 && !timeMissing) {
+  if (overlapping.length === 1 && !timeMissing && !batchAmbiguous) {
     const hit = overlapping[0];
     if (sameContent(hit, row) && hit.status === row.status) {
       // 人工覆盖行：即便窗口/内容已追平，也要 update 以便清除 manual_override。
@@ -521,6 +555,7 @@ export function planUpsert(
   const stillActiveSameTitle = sameTitle.some((e) => e.status !== 'ended');
   const ambiguous = timeMissing                                  // 时间缺失：无法建立身份（ADR-004 ③）
     || overlapping.length > 1
+    || batchAmbiguous
     || (overlapping.length === 0 && stillActiveSameTitle)
     || (!sourceComparable && titleOnly.length > 0);   // 来源缺失：无法核对身份 → 待核对
   return {
