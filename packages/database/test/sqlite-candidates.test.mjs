@@ -57,13 +57,15 @@ function insertEvent(db, o = {}) {
     `INSERT INTO events
       (game_server_id, kind, external_key, title, title_norm, starts_at, ends_at,
        starts_confidence, ends_confidence, status, needs_review, source_trust,
+       source_namespace, source_notice_id, source_item_id,
        content_hash, is_stale, manual_override, review_version, first_seen_at, last_seen_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ).run(
     o.gameServerId ?? 'hsr-cn', o.kind ?? 'event', o.externalKey ?? `ek-${++eventSeq}`,
     o.title ?? '标题', o.titleNorm ?? '标题',
     o.startsAt != null ? toIso(o.startsAt) : null, o.endsAt != null ? toIso(o.endsAt) : null,
     'exact', 'exact', o.status ?? 'scheduled', o.needsReview ? 1 : 0, 'official',
+    o.sourceNamespace ?? null, o.sourceNoticeId ?? null, o.sourceItemId ?? null,
     o.contentHash ?? `h-${++eventSeq}`, 0, o.manualOverride ? 1 : 0, o.reviewVersion ?? 1, now, now, now,
   );
   return Number(r.lastInsertRowid);
@@ -234,6 +236,30 @@ describe('sqlite event candidates repo', () => {
     const row = db.prepare('SELECT kind, needs_review FROM events WHERE id = ?').get(eventId);
     assert.equal(row.kind, 'version');
     assert.equal(Number(row.needs_review), 0);
+  });
+
+  it('类型迁移：旧 event 无目标候选命中已迁移 version 事件；迁移后新提交旧类型定向候选也可创建', async () => {
+    const { db, adb } = makeDb();
+    const eventId = insertEvent(db, {
+      kind: 'event', title: '迁移活动', startsAt: BASE, endsAt: BASE + 2 * HOUR,
+      sourceNamespace: 'official', sourceNoticeId: 'n-1', sourceItemId: 'i-1',
+    });
+    db.prepare("UPDATE events SET kind = 'version' WHERE id = ?").run(eventId);
+    const created = await createEventCandidate(adb, {
+      ...input, title: '迁移活动', targetEventId: null,
+      sourceKey: 'hsr:event', sourceNamespace: 'official', sourceNoticeId: 'n-1', sourceItemId: 'i-1',
+    });
+    const r = await reviewEventCandidate(adb, {
+      id: created.row.id, action: 'confirm', reviewer: 'ops', now: BASE + HOUR,
+    });
+    assert.equal(r.kind, 'matched_existing', '无目标旧类型候选不得重复创建正式事件');
+    assert.equal(r.eventId, eventId);
+    assert.equal(Number(db.prepare('SELECT COUNT(*) AS n FROM events').get().n), 1);
+    const directed = await createEventCandidate(adb, {
+      ...input, kind: 'event', title: '迁移活动', targetEventId: eventId,
+    });
+    assert.equal(directed.targetMismatch, undefined, '迁移后旧类型定向候选仍应可提交');
+    assert.ok(directed.row?.id);
   });
 
   it('新活动确认：稳定身份唯一 → 创建正式事件（needs_review=0）+ created 审计 + 候选 accepted', async () => {

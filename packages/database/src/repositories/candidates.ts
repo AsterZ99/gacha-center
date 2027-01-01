@@ -88,6 +88,10 @@ function compatibleTargetKind(candidateKind: string, targetKind: string): boolea
     || (candidateKind === 'version' && targetKind === 'event');
 }
 
+function compatibleTargetKinds(kind: string): string[] {
+  return kind === 'event' || kind === 'version' ? ['event', 'version'] : [kind];
+}
+
 /** 旧版指纹（不含 targetEventId）：仅用于升级期识别/迁移既有候选。 */
 export function legacyCandidateContentHash(input: Pick<CandidateInput,
   'gameServerId' | 'kind' | 'title' | 'startsAt' | 'endsAt' | 'sourceUrl'>): string {
@@ -171,7 +175,7 @@ export async function createEventCandidate(
     const [targets] = await conn.query('SELECT game_server_id, kind FROM events WHERE id = ?', [input.targetEventId]);
     const target = (targets as Array<Record<string, unknown>>)[0];
     if (!target) return { row: null as unknown as CandidateRow, created: false, targetNotFound: true };
-    if (String(target.game_server_id) !== input.gameServerId || String(target.kind) !== input.kind) {
+    if (String(target.game_server_id) !== input.gameServerId || !compatibleTargetKind(input.kind, String(target.kind))) {
       return { row: null as unknown as CandidateRow, created: false, targetMismatch: true };
     }
   }
@@ -308,17 +312,19 @@ async function confirmNewCandidate(
     : `source:${sourceKey}|title:${normalizeTitle(title)}`);
   if (identity == null) return { kind: 'identity_required' };
 
-  const lockName = lockNameFor(`${server}|${kind}|${identity}`);
+  const lockKind = kind === 'event' || kind === 'version' ? 'event-version' : kind;
+  const lockName = lockNameFor(`${server}|${lockKind}|${identity}`);
   const [lockRows] = await tx.query('SELECT GET_LOCK(?, 5) AS ok', [lockName]);
   if (Number((lockRows as Array<{ ok: number }>)[0]?.ok) !== 1) return { kind: 'identity_busy' };
   setLock(lockName);
 
+  const kinds = compatibleTargetKinds(kind);
   const [evRows] = await tx.query(
     `SELECT e.id, e.title, e.starts_at, e.ends_at, e.source_namespace, e.source_notice_id, e.source_item_id,
             s.source_key
        FROM events e LEFT JOIN sources s ON s.id = e.source_id
-      WHERE e.game_server_id = ? AND e.kind = ?`,
-    [server, kind],
+      WHERE e.game_server_id = ? AND e.kind IN (${kinds.map(() => '?').join(',')})`,
+    [server, ...kinds],
   );
   const events = evRows as Array<Record<string, unknown>>;
   const toEvent = (e: Record<string, unknown>) => ({

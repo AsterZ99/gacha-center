@@ -48,6 +48,10 @@ function compatibleTargetKind(candidateKind: string, targetKind: string): boolea
     || (candidateKind === 'version' && targetKind === 'event');
 }
 
+function compatibleTargetKinds(kind: string): string[] {
+  return kind === 'event' || kind === 'version' ? ['event', 'version'] : [kind];
+}
+
 /** SQLite 唯一约束冲突（UNIQUE / PRIMARY KEY）。node:sqlite 用 message + errcode 表达。 */
 function isUniqueViolation(e: unknown): boolean {
   const err = e as { errcode?: number; message?: string };
@@ -143,7 +147,7 @@ export async function createEventCandidate(
     const target = await db.prepare('SELECT game_server_id, kind FROM events WHERE id = ?')
       .get<{ game_server_id: string; kind: string }>(input.targetEventId);
     if (!target) return { row: null as unknown as CandidateRow, created: false, targetNotFound: true };
-    if (String(target.game_server_id) !== input.gameServerId || String(target.kind) !== input.kind) {
+    if (String(target.game_server_id) !== input.gameServerId || !compatibleTargetKind(input.kind, String(target.kind))) {
       return { row: null as unknown as CandidateRow, created: false, targetMismatch: true };
     }
   }
@@ -319,12 +323,13 @@ async function confirmNewCandidate(
     : `source:${sourceKey}|title:${normalizeTitle(title)}`);
   if (identity == null) return { kind: 'identity_required' };
 
+  const kinds = compatibleTargetKinds(kind);
   const events = await tx.prepare(
     `SELECT e.id, e.title, e.starts_at, e.ends_at, e.source_namespace, e.source_notice_id, e.source_item_id,
             s.source_key
        FROM events e LEFT JOIN sources s ON s.id = e.source_id
-      WHERE e.game_server_id = ? AND e.kind = ?`,
-  ).all<Record<string, unknown>>(server, kind);
+      WHERE e.game_server_id = ? AND e.kind IN (${kinds.map(() => '?').join(',')})`,
+  ).all<Record<string, unknown>>(server, ...kinds);
   const toEvent = (e: Record<string, unknown>) => ({ eventId: Number(e.id), title: String(e.title) });
   if (stableId != null) {
     const matches = events.filter((e) => stableIdOf({

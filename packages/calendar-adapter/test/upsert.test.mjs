@@ -532,6 +532,27 @@ describe('置信度变化与存量事件受控对账', () => {
     assert.ok(!plan.changes.some((c) => c.changeType === 'review_resolved'));
   });
 
+  test('缺开始时间 + 类型迁移同时发生：同版本证据下补齐时间并转正', () => {
+    const old = legacyRow({
+      id: 18, kind: 'event', title: '「剧场版绒绒号：欢闹厨房」',
+      titleNorm: normalizeTitle('「剧场版绒绒号：欢闹厨房」'),
+      startsAt: null, endsAt: D('2026-12-23T03:59:00+08:00'),
+      startsConfidence: 'unknown', status: 'ended', needsReview: true,
+      rawTimeText: '4.7版本更新后 ~ 12-23 03:59',
+    });
+    const plan = planUpsert([old], hsrIncoming({
+      kind: 'version', title: '「剧场版绒绒号：欢闹厨房」', category: '版本活动',
+      startsAt: D('2026-11-11T11:00:00+08:00'), endsAt: D('2026-12-23T03:59:00+08:00'),
+      rawTimeText: '4.7版本更新后~ / 2026/12/23 03:59',
+    }), { now: NOW_HSR });
+    assert.equal(plan.action, 'update');
+    assert.equal(plan.targetId, 18);
+    assert.equal(plan.event.kind, 'version');
+    assert.equal(plan.event.startsAt, D('2026-11-11T11:00:00+08:00'));
+    assert.equal(plan.event.needsReview, false);
+    assert.ok(plan.changes.some((c) => c.changeType === 'review_resolved'));
+  });
+
   test('跨年同名新一期无版本证据：不得按“月日时分秒相同”合并进旧活动', () => {
     const old = legacyRow({
       id: 700, title: '年度庆典', titleNorm: normalizeTitle('年度庆典'),
@@ -564,6 +585,25 @@ describe('置信度变化与存量事件受控对账', () => {
       assert.equal(plan.action, 'create');
       assert.equal(plan.event.needsReview, true, '窗口重叠但关系不明确，必须保留审核机制');
     }
+  });
+
+  test('已有长窗口不被单独出现的较短重叠窗口覆盖（不依赖同批出现）', () => {
+    const now = D('2026-12-25T12:00:00+08:00');
+    const longRow = {
+      id: 801, gameServerId: 'hl', kind: 'event', title: '世界巡游',
+      titleNorm: normalizeTitle('世界巡游'), startsAt: D('2026-12-01T00:00:00+08:00'),
+      endsAt: D('2027-01-31T23:59:00+08:00'), startsConfidence: 'exact', endsConfidence: 'exact',
+      sourceKey: 'hl:event', contentHash: 'long-hash', status: 'active', needsReview: false,
+    };
+    const shortIncoming = {
+      gameServerId: 'hl', kind: 'event', title: '世界巡游', sourceKey: 'hl:event',
+      startsAt: D('2026-12-24T00:00:00+08:00'), endsAt: D('2026-12-30T23:59:00+08:00'),
+      startsConfidence: 'exact', endsConfidence: 'exact',
+    };
+    const plan = planUpsert([longRow], shortIncoming, { now });
+    assert.equal(plan.action, 'create', '较短新窗口不得覆盖已有长窗口');
+    assert.equal(plan.event.needsReview, true, '无法确认同一期时进入身份核对');
+    assert.notEqual(plan.targetId, 801);
   });
 
   test('存量候选不唯一 → 不自动认领，继续新建待核对', () => {

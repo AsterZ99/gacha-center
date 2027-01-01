@@ -303,6 +303,16 @@ function sameMonthDayTime(a: number, b: number): boolean {
     && da.getUTCSeconds() === db.getUTCSeconds();
 }
 
+/** 旧窗口严格包含新窗口（例如长档活动 vs 较短重叠窗口）：不得用较短新窗覆盖已有长窗。 */
+function windowStrictlyContains(
+  existing: { startsAt?: number | null; endsAt?: number | null },
+  incoming: { startsAt?: number | null; endsAt?: number | null },
+): boolean {
+  if (existing.startsAt == null || existing.endsAt == null || incoming.startsAt == null || incoming.endsAt == null) return false;
+  return existing.startsAt <= incoming.startsAt && existing.endsAt >= incoming.endsAt
+    && (existing.startsAt < incoming.startsAt || existing.endsAt > incoming.endsAt);
+}
+
 /** 原始时间文本里的版本标签（如「4.8版本更新后」）；只有两侧一致时才允许纠正旧解析器缺失的年份。 */
 function versionTagOf(raw: string | null | undefined): string | null {
   const m = /(\d+\.\d+)\s*版本更新后/.exec(String(raw ?? ''));
@@ -318,8 +328,8 @@ function hasAmbiguousOverlapInBatch(row: PlannedEvent, batch: readonly IncomingE
     if (normalizeTitle(other.title) !== titleNorm) return false;
     const os = other.startsAt ?? null;
     const oe = other.endsAt ?? null;
-    // 完全相同窗口或同一开始时刻 = 同一期的重复/改期，不按“重叠歧义”处理。
-    if (os == null || oe == null || os === row.startsAt) return false;
+    // 完全相同窗口 = 同一期的重复，不按“重叠歧义”处理；其余重叠（含同起点不同终点）均需核对。
+    if (os == null || oe == null || (os === row.startsAt && oe === row.endsAt)) return false;
     return windowsOverlap(os, oe, row.startsAt, row.endsAt) === true;
   });
 }
@@ -476,9 +486,12 @@ export function planUpsert(
         const changes = diffOf(inflate(legacy, now), row);
         // 只有「原缺开始时间的待核对」在非类型迁移的场景下才自动转正；
         // 类型迁移不无条件清除审核状态（原有身份歧义仍需人工核对）。
+        // 原审核原因是「缺开始时间」且本次补齐：同 kind 直接清；类型迁移同时发生时
+        // 还需两侧 raw 带同一版本标签作为可验证身份证据。原身份歧义且时间完整则保留审核。
         const clearReview = legacy.needsReview === true
           && legacy.startsAt == null
-          && legacy.kind === row.kind;
+          && (legacy.kind === row.kind
+            || (versionTagOf(legacy.rawTimeText) != null && versionTagOf(legacy.rawTimeText) === versionTagOf(row.rawTimeText)));
         if (clearReview) {
           changes.push({
             changeType: 'review_resolved', field: 'needsReview', from: true, to: false,
@@ -505,10 +518,19 @@ export function planUpsert(
 
   const overlapping = sameTitle.filter((e) => windowsOverlap(e.startsAt, e.endsAt, row.startsAt, row.endsAt) === true);
   const timeMissing = row.startsAt == null || row.endsAt == null;
+  const exactWindowHits = !timeMissing
+    ? sameTitle.filter((e) => e.startsAt === row.startsAt && e.endsAt === row.endsAt)
+    : [];
+  const containedHits = overlapping.filter((e) => windowStrictlyContains(e, row));
 
   // ② a. 唯一候选且窗口重叠 → 自动匹配（改期/时间补录），**保留旧身份的 ID 字段**
-  if (overlapping.length === 1 && !timeMissing && !batchAmbiguous) {
-    const hit = overlapping[0];
+  //     - 精确同窗口（含人工确认过的行）优先于批次重叠歧义：相同采集结果不得撤销已有确认；
+  //     - 非精确匹配仍要求 batchAmbiguous=false，且不得用较短新窗口覆盖严格包含它的旧长窗口。
+  const autoHit = !timeMissing && exactWindowHits.length === 1
+    ? exactWindowHits[0]
+    : (!timeMissing && !batchAmbiguous && overlapping.length === 1 && containedHits.length === 0 ? overlapping[0] : null);
+  if (autoHit) {
+    const hit = autoHit;
     if (sameContent(hit, row) && hit.status === row.status) {
       // 人工覆盖行：即便窗口/内容已追平，也要 update 以便清除 manual_override。
       if (hit.manualOverride) {
@@ -556,6 +578,7 @@ export function planUpsert(
   const ambiguous = timeMissing                                  // 时间缺失：无法建立身份（ADR-004 ③）
     || overlapping.length > 1
     || batchAmbiguous
+    || containedHits.length > 0
     || (overlapping.length === 0 && stillActiveSameTitle)
     || (!sourceComparable && titleOnly.length > 0);   // 来源缺失：无法核对身份 → 待核对
   return {
