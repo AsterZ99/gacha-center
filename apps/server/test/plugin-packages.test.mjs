@@ -97,7 +97,12 @@ describe('P9 官方插件包生产路径', () => {
   it('HSR 同名但窗口不同的活动不共享稳定身份（标题哈希不得当公告 ID）', async () => {
     const wiki = `<p>活动时间</p><p>2026/12/01 04:00~</p><p>2026/12/10 03:59</p><p>「同名活动」</p><p>版本活动</p>
 <p>2027/01/01 04:00~</p><p>2027/01/10 03:59</p><p>「同名活动」</p><p>版本活动</p>`;
-    const fakeWikiFetch = () => Promise.resolve({ ok: true, json: async () => ({ parse: { text: wiki } }) });
+    const fakeWikiFetch = (url) => {
+      if (String(url).includes('getContentList')) {
+        return Promise.resolve({ ok: true, json: async () => ({ retcode: 0, data: { list: [] } }) });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ parse: { text: wiki } }) });
+    };
     const items = await fetchHsrEventItems(fakeWikiFetch, NOW);
     assert.equal(items.length, 2);
     assert.equal(items[0].noticeId, null);

@@ -67,7 +67,7 @@ function hsrFetch() {
   const wiki = `<p>4.8版本更新后~</p><p>2027/02/01 03:59</p><p>「巡星之礼」第二十八期</p><p>额外活动</p>
 <p>4.8版本更新后~</p><p>2027/02/01 05:59</p><p>「列车贪吃派对（测试版）」</p><p>额外活动</p>
 <p>4.7版本更新后~</p><p>2026/12/23 03:59</p><p>「剧场版绒绒号：欢闹厨房」</p><p>版本活动</p>`;
-  const official = { data: { list: [
+  const official = { retcode: 0, data: { list: [
     { sTitle: '4.8版本「来自胶卷的旅客」版本更新说明', sIntro: '', sContent: '■更新时间 2026/12/23 06:00开始，预计5个小时完成。' },
     { sTitle: '4.7版本更新维护预告', sIntro: '', sContent: '▌更新时间 2026/11/11 06:00 开始，预计需要5个小时。' },
   ] } };
@@ -325,7 +325,7 @@ describe('存量升级与部分断源回归', () => {
 
   it('跨年同名新活动：没有版本证据时不得合并进旧活动（保留旧行并新建新行）', async () => {
     const wiki = '<p>2026/12/31 10:00~</p><p>2027/01/07 03:59</p><p>「年度庆典」</p><p>常规活动</p>';
-    const official = { data: { list: [
+    const official = { retcode: 0, data: { list: [
       { sTitle: '4.8版本「来自胶卷的旅客」版本更新说明', sIntro: '', sContent: '■更新时间 2026/12/23 06:00开始，预计5个小时完成。' },
     ] } };
     const fetchImpl = (url) => {
