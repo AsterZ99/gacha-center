@@ -304,16 +304,19 @@ function sameMonthDayTime(a: number, b: number): boolean {
 }
 
 /**
- * 双向「长短窗口交叉包含」：一端开始更早且结束更晚（或反过来），两侧端点都不同。
- * 这种无法确认是否同一期，两个方向都必须进入身份核对，不能自动继承旧进度。
+ * 双向「长短窗口严格包含」：一端开始不晚于、结束不早于另一端，且至少一个端点不同。
+ * 共享端点（同起点不同终点 / 同终点不同起点）同样是无法确认是否同一期，两个方向都必须进入身份核对。
  */
 function windowsCrossContain(
   a: { startsAt?: number | null; endsAt?: number | null },
   b: { startsAt?: number | null; endsAt?: number | null },
 ): boolean {
   if (a.startsAt == null || a.endsAt == null || b.startsAt == null || b.endsAt == null) return false;
-  return (a.startsAt < b.startsAt && a.endsAt > b.endsAt)
-    || (b.startsAt < a.startsAt && b.endsAt > a.endsAt);
+  const aContainsB = a.startsAt <= b.startsAt && a.endsAt >= b.endsAt
+    && (a.startsAt < b.startsAt || a.endsAt > b.endsAt);
+  const bContainsA = b.startsAt <= a.startsAt && b.endsAt >= a.endsAt
+    && (b.startsAt < a.startsAt || b.endsAt > a.endsAt);
+  return aContainsB || bContainsA;
 }
 
 /** 原始时间文本里的版本标签（如「4.8版本更新后」）；只有两侧一致时才允许纠正旧解析器缺失的年份。 */
@@ -524,12 +527,20 @@ export function planUpsert(
   const exactWindowHits = !timeMissing
     ? sameTitle.filter((e) => e.startsAt === row.startsAt && e.endsAt === row.endsAt)
     : [];
-  // 同窗口存在重复存量行时：优先沿用已确认/人工覆盖的那一行（确定性选最低 ID），不再新建待核对。
-  const confirmedExactHits = exactWindowHits.filter((e) => e.needsReview === false || e.manualOverride === true);
-  const exactHit = confirmedExactHits.length > 0
-    ? (confirmedExactHits.find((e) => e.manualOverride === true)
-      ?? [...confirmedExactHits].sort((a, b) => a.id - b.id)[0])
-    : (exactWindowHits.length === 1 ? exactWindowHits[0] : null);
+  // 同窗口多条存量行时：只有身份唯一可确认才复用，不能按数据库 ID 任意选。
+  //  - 精确命中仅 1 条 → 唯一候选；
+  //  - 多条命中但存在 >1 个不同稳定 ID（多个正式身份）→ 歧义，不自动更新；
+  //  - 否则仅当人工覆盖唯一（manualHits===1），或唯一非待核对行（重复待核对行附着）时复用；
+  const distinctStableIds = new Set(exactWindowHits.map((e) => e.stableId).filter((id): id is string => id != null));
+  const manualHits = exactWindowHits.filter((e) => e.manualOverride === true);
+  const nonReviewHits = exactWindowHits.filter((e) => e.needsReview === false);
+  let exactHit: (typeof exactWindowHits)[number] | null = null;
+  if (exactWindowHits.length === 1) {
+    exactHit = exactWindowHits[0];
+  } else if (distinctStableIds.size <= 1) {
+    if (manualHits.length === 1) exactHit = manualHits[0];
+    else if (manualHits.length === 0 && nonReviewHits.length === 1) exactHit = nonReviewHits[0];
+  }
   const containmentHits = overlapping.filter((e) => windowsCrossContain(e, row));
 
   // ② a. 唯一候选且窗口重叠 → 自动匹配（改期/时间补录），**保留旧身份的 ID 字段**

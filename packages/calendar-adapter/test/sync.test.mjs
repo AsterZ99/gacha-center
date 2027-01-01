@@ -148,8 +148,14 @@ describe('③ 改期沿用原 id 且个人进度不变；④ 同名新一期独�
     const id = store.rowsOf('zzz')[0].id;
     store.setProgress(id, 'completed');
 
+    // 双向平移、窗口仍重叠（非包含关系）：可确认为同一事件改期并保留原 ID。
     const shifted = anchorRecords();
-    shifted.zzz.gacha[0] = { ...shifted.zzz.gacha[0], endTs: T('2026-12-08T14:59:00+08:00'), raw: '11/11 12:00 ~ 12/08 14:59' };
+    shifted.zzz.gacha[0] = {
+      ...shifted.zzz.gacha[0],
+      startTs: T('2026-11-12T12:00:00+08:00'),
+      endTs: T('2026-12-08T14:59:00+08:00'),
+      raw: '11/12 12:00 ~ 12/08 14:59',
+    };
     const engine2 = makeEngine(() => shifted);
     const report = await run(engine2.engine, store, engine2.prepareEntry, { targetIds: ['zzz'] });
     assert.equal(report.status, 'ok');

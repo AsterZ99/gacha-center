@@ -237,8 +237,8 @@ test('⑮ 【复核】上游临时缺 ID → 更新内容但保留已知身份�
   const row = asRow(planUpsert([], base, { now: NOW }), 501);
   assert.ok(row.stableId, '前提：旧行有稳定身份');
 
-  // 本次上游只给了标题与时间（临时缺 ID），窗口重叠
-  const noId = { ...base, sourceNamespace: null, noticeId: null, itemId: null, endsAt: D('2026-12-05T03:59:00Z') };
+  // 本次上游只给了标题与时间（临时缺 ID），窗口平移后仍重叠（非包含关系）
+  const noId = { ...base, sourceNamespace: null, noticeId: null, itemId: null, startsAt: D('2026-11-12T02:00:00Z'), endsAt: D('2026-12-05T03:59:00Z') };
   const plan = planUpsert([row], noId, { now: NOW });
 
   assert.equal(plan.action, 'update', '同源+同标题+窗口重叠+候选唯一 → 允许自动匹配');
@@ -644,6 +644,10 @@ describe('置信度变化与存量事件受控对账', () => {
     assert.equal(plan.action, 'update');
     assert.equal(plan.targetId, 901, '必须复用已确认记录，不能新建待核对');
     assert.equal(plan.event.needsReview, false);
+    // 人工覆盖已清（确认后下一轮）时，唯一非待核对行仍应稳定复用；不能退回新建待核对。
+    const planAfterClear = planUpsert([{ ...confirmedRow, manualOverride: false }, pendingRow], incoming, { now });
+    assert.equal(planAfterClear.action, 'noop');
+    assert.equal(planAfterClear.targetId, 901);
   });
 
   test('存量候选不唯一 → 不自动认领，继续新建待核对', () => {
@@ -656,4 +660,55 @@ describe('置信度变化与存量事件受控对账', () => {
     assert.equal(plan.event.needsReview, true);
     assert.equal(plan.targetId, undefined);
   });
+  test('共享端点的长短窗口包含（六种组合）同样进入核对', () => {
+    const now = D('2026-12-25T12:00:00+08:00');
+    const base = {
+      gameServerId: 'hl', kind: 'event', title: '世界巡游', titleNorm: normalizeTitle('世界巡游'),
+      sourceKey: 'hl:event', startsConfidence: 'exact', endsConfidence: 'exact',
+    };
+    const T = (a, b) => ({ startsAt: D(a), endsAt: D(b) });
+    const cases = [
+      { existing: T('2026-12-01T00:00:00+08:00', '2027-01-31T23:59:00+08:00'), incoming: T('2026-12-01T00:00:00+08:00', '2027-01-08T23:59:00+08:00') },
+      { existing: T('2026-12-01T00:00:00+08:00', '2027-01-31T23:59:00+08:00'), incoming: T('2026-12-24T00:00:00+08:00', '2027-01-31T23:59:00+08:00') },
+      { existing: T('2026-12-01T00:00:00+08:00', '2027-01-08T23:59:00+08:00'), incoming: T('2026-12-01T00:00:00+08:00', '2027-01-31T23:59:00+08:00') },
+      { existing: T('2026-12-24T00:00:00+08:00', '2027-01-31T23:59:00+08:00'), incoming: T('2026-12-01T00:00:00+08:00', '2027-01-31T23:59:00+08:00') },
+    ];
+    for (const [index, item] of cases.entries()) {
+      const row = {
+        ...base, ...item.existing, id: 850 + index, contentHash: `long-${index}`,
+        status: 'active', needsReview: false, manualOverride: false, stableId: null,
+      };
+      const incoming = { ...base, ...item.incoming, rawTimeText: '2026-12-01 ~ 2027-01-08' };
+      const plan = planUpsert([row], incoming, { now });
+      assert.equal(plan.action, 'create', `case ${index}: 共享端点包含也不得自动认领旧事件`);
+      assert.equal(plan.event.needsReview, true);
+      assert.notEqual(plan.targetId, row.id);
+    }
+  });
+
+  test('多个独立稳定身份的正式事件同窗口：上游临时缺稳定 ID 时不得任选一条更新', () => {
+    const now = D('2026-12-25T12:00:00+08:00');
+    const incoming = {
+      gameServerId: 'hl', kind: 'event', title: '联合活动', sourceKey: 'hl:event',
+      startsAt: D('2026-12-01T00:00:00+08:00'), endsAt: D('2027-01-31T23:59:00+08:00'),
+      startsConfidence: 'exact', endsConfidence: 'exact', rawTimeText: '2026-12-01 ~ 2027-01-31',
+    };
+    const base = {
+      gameServerId: 'hl', kind: 'event', title: '联合活动', titleNorm: normalizeTitle('联合活动'),
+      startsAt: incoming.startsAt, endsAt: incoming.endsAt,
+      startsConfidence: 'exact', endsConfidence: 'exact', sourceKey: 'hl:event',
+      sourceNamespace: 'official', itemId: 'window', category: null,
+      contentHash: contentHashOf(incoming), status: 'active', needsReview: false, manualOverride: false,
+    };
+    const stableA = stableIdOf({ gameServerId: 'hl', sourceNamespace: 'official', noticeId: 'A', itemId: 'window' });
+    const stableB = stableIdOf({ gameServerId: 'hl', sourceNamespace: 'official', noticeId: 'B', itemId: 'window' });
+    const rowA = { ...base, id: 1, noticeId: 'A', stableId: stableA };
+    const rowB = { ...base, id: 2, noticeId: 'B', stableId: stableB };
+    const plan = planUpsert([rowA, rowB], incoming, { now });
+    assert.equal(plan.action, 'create', '多个有效稳定身份时不得按数据库 ID 任选一条');
+    assert.equal(plan.event.needsReview, true);
+    assert.notEqual(plan.targetId, 1);
+    assert.notEqual(plan.targetId, 2);
+  });
+
 });
